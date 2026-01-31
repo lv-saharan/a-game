@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { SaveSystem } from './SaveSystem';
+import { SaveSystem, DAILY_REWARDS } from './SaveSystem';
 import { DEFAULT_SAVE_DATA, type GameSaveData, type Achievement } from './types/save';
 
 describe('SaveSystem', () => {
@@ -376,6 +376,235 @@ describe('SaveSystem', () => {
 
       const loaded = saveSystem.load();
       expect(loaded?.player.coins).toBe(100); // 不应该被修改
+    });
+  });
+
+  describe('每日签到系统', () => {
+    describe('canCheckInToday', () => {
+      it('应该允许首次签到', () => {
+        const data = saveSystem.loadOrDefault();
+        expect(saveSystem.canCheckInToday(data)).toBe(true);
+      });
+
+      it('同一天不应该重复签到', () => {
+        const today = new Date().toISOString().split('T')[0];
+        const data: GameSaveData = {
+          ...DEFAULT_SAVE_DATA,
+          daily: {
+            ...DEFAULT_SAVE_DATA.daily,
+            lastLoginDate: today,
+            claimedRewards: [`daily_${today}`],
+          },
+        };
+
+        expect(saveSystem.canCheckInToday(data)).toBe(false);
+      });
+
+      it('新的一天应该允许签到', () => {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        
+        const data: GameSaveData = {
+          ...DEFAULT_SAVE_DATA,
+          daily: {
+            ...DEFAULT_SAVE_DATA.daily,
+            lastLoginDate: yesterday.toISOString().split('T')[0],
+            claimedRewards: [`daily_${yesterday.toISOString().split('T')[0]}`],
+          },
+        };
+
+        expect(saveSystem.canCheckInToday(data)).toBe(true);
+      });
+    });
+
+    describe('checkIn', () => {
+      it('应该成功签到并发放奖励', () => {
+        const data = saveSystem.loadOrDefault();
+        const result = saveSystem.checkIn(data);
+
+        expect(result.success).toBe(true);
+        expect(result.reward).toBeDefined();
+        expect(result.reward?.coins).toBeGreaterThan(0);
+        expect(result.data.player.coins).toBeGreaterThan(0);
+        expect(result.data.daily.totalClaimed).toBe(1);
+      });
+
+      it('签到应该增加金币', () => {
+        const data: GameSaveData = {
+          ...DEFAULT_SAVE_DATA,
+          player: {
+            ...DEFAULT_SAVE_DATA.player,
+            coins: 100,
+          },
+        };
+
+        const result = saveSystem.checkIn(data);
+        
+        expect(result.success).toBe(true);
+        expect(result.data.player.coins).toBe(100 + (result.reward?.coins || 0));
+      });
+
+      it('不应该重复签到', () => {
+        const today = new Date().toISOString().split('T')[0];
+        const data: GameSaveData = {
+          ...DEFAULT_SAVE_DATA,
+          daily: {
+            ...DEFAULT_SAVE_DATA.daily,
+            lastLoginDate: today,
+            claimedRewards: [`daily_${today}`],
+            consecutiveDays: 1,
+            totalClaimed: 1,
+          },
+        };
+
+        const result = saveSystem.checkIn(data);
+
+        expect(result.success).toBe(false);
+        expect(result.message).toContain('已经签到');
+      });
+
+      it('连续签到应该增加连续天数', () => {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        
+        const data: GameSaveData = {
+          ...DEFAULT_SAVE_DATA,
+          daily: {
+            ...DEFAULT_SAVE_DATA.daily,
+            lastLoginDate: yesterday.toISOString().split('T')[0],
+            consecutiveDays: 2,
+            claimedRewards: [],
+            totalClaimed: 2,
+          },
+        };
+
+        const result = saveSystem.checkIn(data);
+
+        expect(result.success).toBe(true);
+        expect(result.data.daily.consecutiveDays).toBe(3);
+      });
+
+      it('断签后应该重置连续天数', () => {
+        const threeDaysAgo = new Date();
+        threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+        
+        const data: GameSaveData = {
+          ...DEFAULT_SAVE_DATA,
+          daily: {
+            ...DEFAULT_SAVE_DATA.daily,
+            lastLoginDate: threeDaysAgo.toISOString().split('T')[0],
+            consecutiveDays: 5,
+            claimedRewards: [],
+            totalClaimed: 5,
+          },
+        };
+
+        const result = saveSystem.checkIn(data);
+
+        expect(result.success).toBe(true);
+        expect(result.data.daily.consecutiveDays).toBe(1);
+        expect(result.data.daily.claimedRewards).toHaveLength(1);
+      });
+
+      it('应该发放道具奖励', () => {
+        // 第3天有道具奖励
+        const twoDaysAgo = new Date();
+        twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        
+        const data: GameSaveData = {
+          ...DEFAULT_SAVE_DATA,
+          daily: {
+            ...DEFAULT_SAVE_DATA.daily,
+            lastLoginDate: yesterday.toISOString().split('T')[0],
+            consecutiveDays: 2,
+            claimedRewards: [`daily_${twoDaysAgo.toISOString().split('T')[0]}`],
+            totalClaimed: 2,
+          },
+        };
+
+        const result = saveSystem.checkIn(data);
+
+        expect(result.success).toBe(true);
+        expect(result.reward?.items).toBeDefined();
+        expect(result.reward?.items?.length).toBeGreaterThan(0);
+        expect(result.data.inventory.length).toBeGreaterThan(0);
+      });
+
+      it('应该记录已领取的奖励ID', () => {
+        const data = saveSystem.loadOrDefault();
+        const today = new Date().toISOString().split('T')[0];
+        
+        const result = saveSystem.checkIn(data);
+
+        expect(result.success).toBe(true);
+        expect(result.data.daily.claimedRewards).toContain(`daily_${today}`);
+      });
+    });
+
+    describe('getTodayRewardPreview', () => {
+      it('应该返回第1天的奖励预览', () => {
+        const data = saveSystem.loadOrDefault();
+        const preview = saveSystem.getTodayRewardPreview(data);
+
+        expect(preview.day).toBe(1);
+        expect(preview.coins).toBe(100);
+      });
+
+      it('应该根据连续天数返回正确的奖励', () => {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        
+        const data: GameSaveData = {
+          ...DEFAULT_SAVE_DATA,
+          daily: {
+            ...DEFAULT_SAVE_DATA.daily,
+            consecutiveDays: 6,
+            lastLoginDate: yesterday.toISOString().split('T')[0],
+          },
+        };
+
+        const preview = saveSystem.getTodayRewardPreview(data);
+
+        expect(preview.day).toBe(7);
+        expect(preview.coins).toBe(1000);
+      });
+
+      it('超过7天应该返回第7天的奖励', () => {
+        const data: GameSaveData = {
+          ...DEFAULT_SAVE_DATA,
+          daily: {
+            ...DEFAULT_SAVE_DATA.daily,
+            consecutiveDays: 10,
+            lastLoginDate: new Date().toISOString().split('T')[0],
+          },
+        };
+
+        const preview = saveSystem.getTodayRewardPreview(data);
+
+        expect(preview.day).toBe(7);
+        expect(preview.coins).toBeGreaterThan(1000); // 包含额外奖励
+      });
+    });
+
+    describe('签到奖励配置', () => {
+      it('应该包含7天的奖励配置', () => {
+        expect(DAILY_REWARDS).toHaveLength(7);
+      });
+
+      it('每天的奖励应该有金币', () => {
+        DAILY_REWARDS.forEach((reward) => {
+          expect(reward.coins).toBeGreaterThan(0);
+        });
+      });
+
+      it('第7天应该有额外道具奖励', () => {
+        const day7Reward = DAILY_REWARDS[6];
+        expect(day7Reward.day).toBe(7);
+        expect(day7Reward.items).toBeDefined();
+        expect(day7Reward.items?.length).toBeGreaterThan(0);
+      });
     });
   });
 });

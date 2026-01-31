@@ -4,8 +4,58 @@ import {
   type GameSaveData,
   type SaveExportData,
   type Achievement,
+  type InventoryItem,
 } from '../data/types/save';
 import type { LevelProgress } from '../data/types/level';
+
+/**
+ * 每日签到奖励配置
+ */
+export interface DailyReward {
+  day: number;
+  coins: number;
+  items?: InventoryItem[];
+  description: string;
+}
+
+/**
+ * 每日签到奖励列表（7天循环）
+ */
+export const DAILY_REWARDS: DailyReward[] = [
+  { day: 1, coins: 100, description: '第1天：100金币' },
+  { day: 2, coins: 200, description: '第2天：200金币' },
+  { day: 3, coins: 300, items: [{ itemId: 'eraser', name: '橡皮擦', count: 1, type: 'eraser' }], description: '第3天：300金币 + 橡皮擦×1' },
+  { day: 4, coins: 400, description: '第4天：400金币' },
+  { day: 5, coins: 500, items: [{ itemId: 'bomb', name: '炸弹', count: 1, type: 'bomb' }], description: '第5天：500金币 + 炸弹×1' },
+  { day: 6, coins: 800, description: '第6天：800金币' },
+  { day: 7, coins: 1000, items: [
+    { itemId: 'wand', name: '魔棒', count: 1, type: 'wand' },
+    { itemId: 'extra_moves', name: '额外步数', count: 1, type: 'extra_moves' }
+  ], description: '第7天：1000金币 + 魔棒×1 + 额外步数×1' },
+];
+
+/**
+ * 获取今日奖励配置
+ * @param consecutiveDays 连续签到天数
+ * @returns 今日奖励配置
+ */
+export function getDailyReward(consecutiveDays: number): DailyReward {
+  // 7天循环，超过7天按第7天计算
+  const day = Math.min(consecutiveDays, 7);
+  const reward = DAILY_REWARDS.find(r => r.day === day) || DAILY_REWARDS[0];
+  
+  // 如果连续超过7天，额外增加金币奖励
+  if (consecutiveDays > 7) {
+    const extraBonus = (consecutiveDays - 7) * 50;
+    return {
+      ...reward,
+      coins: reward.coins + extraBonus,
+      description: `${reward.description} + 连续签到奖励${extraBonus}金币`
+    };
+  }
+  
+  return reward;
+}
 
 /**
  * 存储系统 - 管理游戏存档的保存、加载、导出、导入
@@ -361,6 +411,105 @@ export class SaveSystem {
 
     updated.daily.lastLoginDate = today;
     return updated;
+  }
+
+  /**
+   * 检查今日是否可以签到
+   * @param data 当前存档数据
+   * @returns 是否可以签到
+   */
+  canCheckInToday(data: GameSaveData): boolean {
+    const today = new Date().toISOString().split('T')[0];
+    const todayRewardId = `daily_${today}`;
+    return !data.daily.claimedRewards.includes(todayRewardId);
+  }
+
+  /**
+   * 执行每日签到并发放奖励
+   * @param data 当前存档数据
+   * @returns 签到结果，包含奖励信息和更新后的数据
+   */
+  checkIn(data: GameSaveData): { 
+    success: boolean; 
+    reward?: DailyReward; 
+    data: GameSaveData;
+    message: string;
+  } {
+    const today = new Date().toISOString().split('T')[0];
+    const todayRewardId = `daily_${today}`;
+    
+    // 检查是否已经签到过
+    if (data.daily.claimedRewards.includes(todayRewardId)) {
+      return {
+        success: false,
+        data,
+        message: '今日已经签到过了，明天再来吧！'
+      };
+    }
+
+    // 更新登录日期（处理连续天数）
+    let updated = this.updateLoginDate(data);
+    
+    // 获取今日奖励
+    const reward = getDailyReward(updated.daily.consecutiveDays);
+    
+    // 发放金币奖励
+    updated.player.coins += reward.coins;
+    
+    // 发放道具奖励
+    if (reward.items) {
+      for (const item of reward.items) {
+        const existingItem = updated.inventory.find(i => i.itemId === item.itemId);
+        if (existingItem) {
+          existingItem.count += item.count;
+        } else {
+          updated.inventory.push({ ...item });
+        }
+      }
+    }
+    
+    // 记录已领取的奖励
+    updated.daily.claimedRewards.push(todayRewardId);
+    updated.daily.totalClaimed += 1;
+    
+    // 保存数据
+    this.save(updated);
+    
+    return {
+      success: true,
+      reward,
+      data: updated,
+      message: `签到成功！连续签到${updated.daily.consecutiveDays}天，获得${reward.description}`
+    };
+  }
+
+  /**
+   * 获取今日签到奖励预览（不实际发放）
+   * @param data 当前存档数据
+   * @returns 今日奖励配置
+   */
+  getTodayRewardPreview(data: GameSaveData): DailyReward {
+    // 先计算连续天数（不修改数据）
+    const today = new Date().toISOString().split('T')[0];
+    let consecutiveDays = data.daily.consecutiveDays;
+    
+    const lastLogin = data.daily.lastLoginDate;
+    if (lastLogin) {
+      const lastDate = new Date(lastLogin);
+      const todayDate = new Date(today);
+      const diffDays = Math.floor((todayDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
+      
+      if (diffDays === 1) {
+        consecutiveDays += 1;
+      } else if (diffDays > 1) {
+        consecutiveDays = 1;
+      }
+      // diffDays === 0 保持原天数
+    } else {
+      consecutiveDays = 1;
+    }
+    
+    return getDailyReward(consecutiveDays);
   }
 
   /**
