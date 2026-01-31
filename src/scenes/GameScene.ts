@@ -55,6 +55,12 @@ export class GameScene extends Phaser.Scene {
   // 动画进行中标志
   private isAnimating: boolean = false;
 
+  // 星级显示文本
+  private starsText: Phaser.GameObjects.Text | null = null;
+
+  // 当前显示的星级
+  private currentStars: number = 0;
+
   constructor() {
     super({ key: 'GameScene' });
 
@@ -79,25 +85,93 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * 预加载资源
+   * 使用 Phaser 图形 API 动态生成纹理（无需外部图片文件）
    */
   preload(): void {
-    // 加载棋子纹理（宝石图片）
-    this.load.image('gem_red', 'assets/gems/gem_red.png');
-    this.load.image('gem_blue', 'assets/gems/gem_blue.png');
-    this.load.image('gem_green', 'assets/gems/gem_green.png');
-    this.load.image('gem_yellow', 'assets/gems/gem_yellow.png');
-    this.load.image('gem_purple', 'assets/gems/gem_purple.png');
-    this.load.image('gem_orange', 'assets/gems/gem_orange.png');
+    // 动态生成宝石纹理
+    this.generateGemTexture('gem_red', 0xff0000);
+    this.generateGemTexture('gem_blue', 0x0000ff);
+    this.generateGemTexture('gem_green', 0x00ff00);
+    this.generateGemTexture('gem_yellow', 0xffff00);
+    this.generateGemTexture('gem_purple', 0xff00ff);
+    this.generateGemTexture('gem_orange', 0xffa500);
 
-    // 加载特殊棋子纹理
-    this.load.image('special_bomb', 'assets/gems/special_bomb.png');
-    this.load.image('special_lightning', 'assets/gems/special_lightning.png');
-    this.load.image('special_rainbow', 'assets/gems/special_rainbow.png');
+    // 动态生成特殊棋子纹理
+    this.generateSpecialTexture('special_bomb', 0xff4444, '💥');
+    this.generateSpecialTexture('special_lightning', 0x4444ff, '⚡');
+    this.generateSpecialTexture('special_rainbow', 0xff44ff, '🌈');
 
-    // 加载障碍物纹理
-    this.load.image('obstacle_ice', 'assets/obstacles/ice.png');
-    this.load.image('obstacle_stone', 'assets/obstacles/stone.png');
-    this.load.image('obstacle_chain', 'assets/obstacles/chain.png');
+    // 动态生成障碍物纹理
+    this.generateObstacleTexture('obstacle_ice', 0xaaddff, '❄️');
+    this.generateObstacleTexture('obstacle_stone', 0x888888, '🪨');
+    this.generateObstacleTexture('obstacle_chain', 0x444444, '⛓️');
+
+    console.log('[GameScene] Textures generated dynamically');
+  }
+
+  /**
+   * 生成宝石纹理
+   */
+  private generateGemTexture(key: string, color: number): void {
+    const graphics = this.add.graphics();
+    const size = 64;
+
+    // 绘制圆形宝石
+    graphics.fillStyle(color, 1);
+    graphics.fillCircle(size / 2, size / 2, size / 2 - 4);
+
+    // 添加高光效果
+    graphics.fillStyle(0xffffff, 0.3);
+    graphics.fillCircle(size / 2 - 8, size / 2 - 8, 8);
+
+    // 生成纹理
+    graphics.generateTexture(key, size, size);
+    graphics.destroy();
+  }
+
+  /**
+   * 生成特殊棋子纹理
+   */
+  private generateSpecialTexture(key: string, color: number, _emoji: string): void {
+    const graphics = this.add.graphics();
+    const size = 64;
+
+    // 绘制背景圆形
+    graphics.fillStyle(color, 1);
+    graphics.fillCircle(size / 2, size / 2, size / 2 - 2);
+
+    // 添加发光效果
+    graphics.lineStyle(3, 0xffffff, 0.8);
+    graphics.strokeCircle(size / 2, size / 2, size / 2 - 4);
+
+    // 生成纹理
+    graphics.generateTexture(key, size, size);
+    graphics.destroy();
+
+    // 注意：emoji 会在渲染时通过文本对象添加
+    void _emoji;
+  }
+
+  /**
+   * 生成障碍物纹理
+   */
+  private generateObstacleTexture(key: string, color: number, _emoji: string): void {
+    const graphics = this.add.graphics();
+    const size = 64;
+
+    // 绘制方形背景
+    graphics.fillStyle(color, 0.8);
+    graphics.fillRoundedRect(4, 4, size - 8, size - 8, 8);
+
+    // 添加边框
+    graphics.lineStyle(2, 0xffffff, 0.5);
+    graphics.strokeRoundedRect(4, 4, size - 8, size - 8, 8);
+
+    // 生成纹理
+    graphics.generateTexture(key, size, size);
+    graphics.destroy();
+
+    void _emoji;
   }
 
   /**
@@ -119,6 +193,9 @@ export class GameScene extends Phaser.Scene {
 
     // 初始化棋盘渲染
     this.initializeBoard();
+
+    // 初始化星级显示
+    this.initializeStarsDisplay();
 
     console.log('[GameScene] Scene created');
   }
@@ -156,6 +233,13 @@ export class GameScene extends Phaser.Scene {
     // 监听新棋子生成事件
     this.eventManager.on(GameEvents.TILE_CREATED, (data: { tiles: Array<{ position: Position; tile: Tile }> }) => {
       this.createNewTiles(data.tiles);
+    });
+
+    // 监听关卡完成事件，显示最终星级
+    this.eventManager.on(GameEvents.LEVEL_COMPLETE, (data: { stars?: number }) => {
+      if (data.stars !== undefined) {
+        this.showFinalStars(data.stars);
+      }
     });
   }
 
@@ -584,5 +668,121 @@ export class GameScene extends Phaser.Scene {
    */
   public getIsAnimating(): boolean {
     return this.isAnimating;
+  }
+
+  // ==================== 星级显示 ====================
+
+  /**
+   * 初始化星级显示
+   */
+  private initializeStarsDisplay(): void {
+    // 创建星级文本显示（位于屏幕右上角）
+    this.starsText = this.add.text(
+      this.cameras.main.width - 20,
+      20,
+      '⭐ 0',
+      {
+        fontSize: '24px',
+        fontStyle: 'bold',
+        color: '#FFD700',
+        stroke: '#000000',
+        strokeThickness: 3,
+      }
+    );
+    this.starsText.setOrigin(1, 0); // 右对齐
+    this.starsText.setDepth(100); // 确保在最上层
+    this.starsText.setVisible(false); // 初始隐藏
+  }
+
+  /**
+   * 更新星级显示
+   * @param stars - 星级（1-3）
+   */
+  public updateStarsDisplay(stars: number): void {
+    if (stars < 1 || stars > 3) return;
+
+    this.currentStars = stars;
+
+    if (this.starsText) {
+      const starsString = '⭐'.repeat(stars);
+      this.starsText.setText(starsString);
+      this.starsText.setVisible(true);
+
+      // 播放星级更新动画
+      this.tweens.add({
+        targets: this.starsText,
+        scale: 1.3,
+        duration: 200,
+        yoyo: true,
+        ease: 'Power2',
+      });
+    }
+  }
+
+  /**
+   * 显示关卡完成时的最终星级
+   * @param stars - 最终星级（1-3）
+   */
+  public showFinalStars(stars: number): void {
+    if (stars < 1 || stars > 3) return;
+
+    this.currentStars = stars;
+
+    // 创建居中显示的星级文本
+    const centerX = this.cameras.main.centerX;
+    const centerY = this.cameras.main.centerY - 100;
+
+    const finalStarsText = this.add.text(
+      centerX,
+      centerY,
+      '⭐'.repeat(stars),
+      {
+        fontSize: '64px',
+        fontStyle: 'bold',
+        color: '#FFD700',
+        stroke: '#000000',
+        strokeThickness: 6,
+      }
+    );
+    finalStarsText.setOrigin(0.5);
+    finalStarsText.setDepth(200);
+    finalStarsText.setScale(0);
+
+    // 播放弹出动画
+    this.tweens.add({
+      targets: finalStarsText,
+      scale: 1,
+      duration: 500,
+      ease: 'Back.easeOut',
+    });
+
+    // 播放星星闪烁动画
+    this.tweens.add({
+      targets: finalStarsText,
+      alpha: 0.5,
+      duration: 300,
+      yoyo: true,
+      repeat: 2,
+      delay: 500,
+    });
+
+    // 3秒后淡出
+    this.tweens.add({
+      targets: finalStarsText,
+      alpha: 0,
+      y: centerY - 50,
+      duration: 500,
+      delay: 3000,
+      onComplete: () => {
+        finalStarsText.destroy();
+      },
+    });
+  }
+
+  /**
+   * 获取当前显示的星级
+   */
+  public getCurrentStars(): number {
+    return this.currentStars;
   }
 }
