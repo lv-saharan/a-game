@@ -287,7 +287,7 @@ import type { Tile, MatchResult } from '@core/types/tile';
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                 Application Entry Points                  │
-│  HTML: public/index.html  →  JS: src/main.ts              │
+│  HTML: index.html  →  JS: src/main.ts                     │
 └───────────────────┬─────────────────────────────────────┘
                     │
         ┌───────────┴───────────┐

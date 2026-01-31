@@ -84,7 +84,7 @@
 
 #### 步骤5：准备 React + Phaser 集成容器 ✅
 - **状态**：已完成
-- **文件**：`public/index.html`
+- **文件**：`index.html`（位于public目录）
 - **内容**：
   - `<div id="ui-root">` - React UI容器（z-index: 100）
   - `<div id="phaser-root">` - Phaser游戏容器（z-index: 10）
