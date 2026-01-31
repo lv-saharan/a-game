@@ -651,13 +651,75 @@
 - [ ] 步骤44：在 GameScene 中集成 Match3Engine
 - [ ] 步骤45：编写场景测试
 
+## 2026-01-31 - 第十一阶段：本地存储 ✅
+
+### 已完成步骤
+
+#### 步骤46：实现 SaveSystem ✅
+- **状态**：已完成
+- **文件**：`src/data/SaveSystem.ts`
+- **设计模式**：单例模式（Singleton）
+- **功能**：
+  - `save()` - 保存 GameSaveData 到 localStorage
+  - `load()` - 从 localStorage 加载存档
+  - `loadOrDefault()` - 加载存档或返回默认数据
+  - `export()` - 导出为 Base64 字符串（备份功能）
+  - `import()` - 从 Base64 字符串导入存档
+  - `clear()` - 清除所有存档数据
+  - `hasSave()` - 检查是否存在存档
+  - `checkStorageUsage()` - 检查存储空间使用情况
+  - `updateLoginDate()` - 更新登录日期和连续签到天数
+  - `getSaveVersion()` - 获取存档版本号
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤47：实现数据迁移 ✅
+- **状态**：已完成
+- **文件**：`src/data/SaveSystem.ts` (migrateData 方法)
+- **功能**：
+  - 自动检测存档版本
+  - 从旧版本迁移到当前版本（1.0.0）
+  - 保留玩家数据、进度、设置、成就、库存等
+  - 缺失字段使用默认值填充
+  - 数据校验和验证
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤48：编写存储系统测试 ✅
+- **状态**：已完成
+- **文件**：`src/data/SaveSystem.test.ts`
+- **测试覆盖**：
+  - 单例模式测试（实例唯一性、reset 功能）
+  - 保存和加载测试（正常保存、版本更新、默认数据）
+  - 导出和导入测试（Base64 导出导入、无效数据）
+  - 清除功能测试
+  - 数据迁移测试（版本升级、缺失字段、无效数据、null 数据）
+  - 存储空间检查测试
+  - 登录日期更新测试（首次登录、连续登录、断签重置）
+  - 存档版本管理测试
+  - 复杂数据场景测试（成就、道具库存、数据不变性）
+- **测试结果**：26个测试全部通过 ✅
+
+### 第十一阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过
+- **单元测试**：`npm run test -- --run SaveSystem.test.ts` ✅ 26/26 通过
+- **创建的文件**：
+  - `src/data/SaveSystem.ts`（新建）
+  - `src/data/SaveSystem.test.ts`（新建）
+  - `vitest.config.ts`（新建，配置 jsdom 环境）
+
+### 下一步计划
+
+#### 第十二阶段：Zustand 状态管理（步骤49-51）
+- [ ] 步骤49：创建 saveStore
+- [ ] 步骤50：创建 settingsStore
+- [ ] 步骤51：编写 Zustand store 测试
+
 #### 等待用户验证
-- **验证命令**：`npm run test -- --run CommandHistory.test.ts SwapTileCommand.test.ts`
+- **验证命令**：`npm run test -- --run SaveSystem.test.ts`
 - **期望结果**：所有测试通过
-- **验证通过后**：开始步骤39-45
+- **验证通过后**：开始步骤49-51
 
 ---
 
-**最后更新**：2026-01-31 17:08
-**当前阶段**：第九阶段 ✅ 完成（等待用户验证）
-**总进度**：38/104 步骤（36.5%）
+**最后更新**：2026-01-31 17:22
+**当前阶段**：第十一阶段 ✅ 完成（等待用户验证）
+**总进度**：41/104 步骤（39.4%）
