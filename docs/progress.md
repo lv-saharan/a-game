@@ -1450,15 +1450,171 @@
 }
 ```
 
+## 2026-01-31 - 第二十一阶段：星级评价系统 ✅
+
+### 已完成步骤
+
+#### 步骤82：实现星级计算逻辑 ✅
+- **状态**：已完成（已在 ScoreManager 中实现）
+- **文件**：`src/core/managers/ScoreManager.ts`
+- **功能**：
+  - `calculateStars(remainingMoves, maxMoves, difficulty)` - 基于剩余步数百分比计算星级
+  - 入门难度：剩余 >30% → 3星，>15% → 2星
+  - 标准难度：剩余 >50% → 3星，>20% → 2星
+  - 困难难度：剩余 >40% → 3星，>25% → 2星
+
+#### 步骤83：集成星级显示 ✅
+- **状态**：已完成
+- **文件**：
+  - `src/core/managers/ScoreManager.ts` - 星级计算
+  - `src/ui/components/ScoreBoard.tsx` - React UI 星级显示（StarsDisplay 组件）
+  - `src/scenes/GameScene.ts` - Phaser 场景星级显示
+- **功能**：
+  - **React UI**：StarsDisplay 组件显示预估星级（基于剩余步数）
+  - **GameScene**：
+    - `initializeStarsDisplay()` - 初始化星级文本显示
+    - `updateStarsDisplay(stars)` - 实时更新星级显示
+    - `showFinalStars(stars)` - 关卡完成时显示最终星级动画
+    - 监听 `LEVEL_COMPLETE` 事件自动显示最终星级
+
+#### 步骤84：编写星级系统测试 ✅
+- **状态**：已完成（已在 ScoreManager.test.ts 中实现）
+- **文件**：`src/core/managers/ScoreManager.test.ts`
+- **测试覆盖**：
+  - 入门难度星级计算（3星、2星、1星场景）
+  - 标准难度星级计算（3星、2星场景）
+  - 困难难度星级计算（3星、2星场景）
+- **测试结果**：7个星级相关测试全部通过 ✅
+
+### 第二十一阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过（无错误）
+- **单元测试**：
+  - `npm run test -- --run ScoreManager.test.ts` ✅ 27/27 通过
+  - `npm run test -- --run GameScene.test.ts` ✅ 20/20 通过
+- **修改的文件**：
+  - `src/scenes/GameScene.ts` - 添加星级显示功能（约+80行）
+
+### 星级系统 API 总结
+
+| 方法/组件 | 位置 | 功能 |
+|-----------|------|------|
+| `calculateStars()` | ScoreManager | 计算星级（1-3） |
+| `StarsDisplay` | ScoreBoard.tsx | React 星级显示组件 |
+| `updateStarsDisplay()` | GameScene | 实时更新星级 |
+| `showFinalStars()` | GameScene | 显示最终星级动画 |
+| `getCurrentStars()` | GameScene | 获取当前星级 |
+
+### 星级计算规则
+
+```typescript
+// 入门难度 (EASY)
+剩余步数 > 30% → 3星
+剩余步数 > 15% → 2星
+剩余步数 ≤ 15% → 1星
+
+// 标准难度 (NORMAL)
+剩余步数 > 50% → 3星
+剩余步数 > 20% → 2星
+剩余步数 ≤ 20% → 1星
+
+// 困难难度 (HARD/VERY_HARD/NIGHTMARE)
+剩余步数 > 40% → 3星
+剩余步数 > 25% → 2星
+剩余步数 ≤ 25% → 1星
+```
+
+## 2026-01-31 - 第二十二阶段：每日签到系统 ✅
+
+### 已完成步骤
+
+#### 步骤85：实现签到系统 ✅
+- **状态**：已完成
+- **文件**：`src/data/SaveSystem.ts`
+- **新增内容**：
+  - `DailyReward` 接口 - 每日奖励配置
+  - `DAILY_REWARDS` 常量 - 7天奖励循环配置
+  - `getDailyReward()` 函数 - 获取指定天数奖励
+  - `canCheckInToday()` 方法 - 检查今日是否可签到
+  - `checkIn()` 方法 - 执行签到并发放奖励
+  - `getTodayRewardPreview()` 方法 - 获取今日奖励预览
+- **奖励配置**：
+  - 第1天：100金币
+  - 第2天：200金币
+  - 第3天：300金币 + 橡皮擦×1
+  - 第4天：400金币
+  - 第5天：500金币 + 炸弹×1
+  - 第6天：800金币
+  - 第7天：1000金币 + 魔棒×1 + 额外步数×1
+  - 超过7天：额外奖励50金币/天
+
+#### 步骤86：创建签到 UI 组件 ✅
+- **状态**：已完成
+- **文件**：`src/ui/components/DailyReward.tsx`（新建，约300行）
+- **功能**：
+  - **连续天数显示**：大数字显示当前连续签到天数
+  - **今日奖励预览**：突出显示今日可领取的奖励
+  - **7天奖励列表**：网格展示7天循环奖励，已领取标记✓，今日高亮
+  - **签到按钮**：渐变色彩，已签到时禁用
+  - **签到结果提示**：成功/失败消息，显示获得奖励
+  - **自动同步**：签到后自动同步到 saveStore
+- **组件**：
+  - `DailyReward` - 主组件
+  - `RewardItem` - 单日奖励展示
+
+#### 步骤87：编写签到系统测试 ✅
+- **状态**：已完成
+- **文件**：`src/data/SaveSystem.test.ts`（扩展，新增约200行）
+- **测试覆盖**：
+  - **canCheckInToday 测试**（3个测试）：首次签到、重复签到、新的一天
+  - **checkIn 测试**（8个测试）：成功签到、金币增加、重复签到检查、连续天数增加、断签重置、道具奖励发放、奖励ID记录
+  - **getTodayRewardPreview 测试**（3个测试）：第1天预览、根据天数返回奖励、超过7天奖励
+  - **奖励配置测试**（3个测试）：7天配置、每天金币、第7天道具
+- **测试结果**：17个每日签到相关测试全部通过 ✅
+
+### 第二十二阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过（无错误）
+- **单元测试**：`npm run test -- --run SaveSystem.test.ts` ✅ 42/42 通过
+  - 原有测试：26个
+  - 新增签到测试：16个
+- **创建的文件**：
+  - `src/ui/components/DailyReward.tsx`（新建，约300行）
+- **修改的文件**：
+  - `src/data/SaveSystem.ts`（新增约150行签到逻辑）
+  - `src/data/SaveSystem.test.ts`（新增约200行测试代码）
+
+### 每日签到系统 API 总结
+
+| 方法/函数 | 位置 | 功能 |
+|-----------|------|------|
+| `DAILY_REWARDS` | SaveSystem.ts | 7天奖励配置数组 |
+| `getDailyReward(day)` | SaveSystem.ts | 获取指定天数奖励 |
+| `canCheckInToday(data)` | SaveSystem | 检查今日是否可签到 |
+| `checkIn(data)` | SaveSystem | 执行签到，发放奖励 |
+| `getTodayRewardPreview(data)` | SaveSystem | 获取今日奖励预览 |
+| `DailyReward` | DailyReward.tsx | React 签到组件 |
+
+### 签到奖励表
+
+| 天数 | 金币 | 额外道具 |
+|------|------|----------|
+| 第1天 | 100 | - |
+| 第2天 | 200 | - |
+| 第3天 | 300 | 橡皮擦×1 |
+| 第4天 | 400 | - |
+| 第5天 | 500 | 炸弹×1 |
+| 第6天 | 800 | - |
+| 第7天 | 1000 | 魔棒×1 + 额外步数×1 |
+| >7天 | 1000+ | 每多1天+50金币 |
+
 ### 下一步计划
 
 #### 等待用户验证
-- **验证命令**：`npm run test -- --run EffectManager.test.ts`
-- **期望结果**：28个测试全部通过
-- **验证通过后**：开始第二十一阶段（步骤82-84：星级评价系统）
+- **验证命令**：`npm run test -- --run SaveSystem.test.ts`
+- **期望结果**：42个测试全部通过
+- **验证通过后**：开始第二十三阶段（步骤88-91：成就系统）
 
 ---
 
-**最后更新**：2026-01-31 19:27
-**当前阶段**：第二十阶段 ✅ 完成（等待用户验证）
-**总进度**：74/104 步骤（71.2%）
+**最后更新**：2026-01-31 20:05
+**当前阶段**：第二十二阶段 ✅ 完成（等待用户验证）
+**总进度**：80/104 步骤（76.9%）
