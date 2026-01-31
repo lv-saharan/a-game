@@ -7,7 +7,7 @@ import { NormalMatchStrategy } from './strategies/NormalMatchStrategy';
 import { LTMatchStrategy } from './strategies/LTMatchStrategy';
 import { FiveMatchStrategy } from './strategies/FiveMatchStrategy';
 import type { IMatchStrategy, MatchResult } from './strategies/IMatchStrategy';
-import { SpecialTileType, type Position } from './types/tile';
+import { SpecialTileType, type Position, TileType } from './types/tile';
 
 /**
  * 匹配检测配置
@@ -383,5 +383,520 @@ export class Match3Engine {
     const newTiles = this.board.fillEmptySpaces();
 
     return { falling, newTiles };
+  }
+
+  // ==================== 特殊道具效果处理方法 ====================
+
+  /**
+   * 火焰宝石效果：消除 3x3 范围内的所有 Tile
+   * @param centerRow 中心行
+   * @param centerCol 中心列
+   * @returns 被消除的 Tile 列表
+   */
+  public applyBombEffect(centerRow: number, centerCol: number): Tile[] {
+    const eliminatedTiles: Tile[] = [];
+    const size = this.board.getSize();
+
+    // 遍历 3x3 范围
+    for (let row = centerRow - 1; row <= centerRow + 1; row++) {
+      for (let col = centerCol - 1; col <= centerCol + 1; col++) {
+        // 检查边界
+        if (row >= 0 && row < size.rows && col >= 0 && col < size.cols) {
+          const tile = this.board.getTile(row, col);
+          if (tile && !tile.isObstacle) {
+            eliminatedTiles.push(tile);
+            this.board.removeTile(row, col);
+          }
+        }
+      }
+    }
+
+    return eliminatedTiles;
+  }
+
+  /**
+   * 闪电宝石效果：消除整行和整列的所有 Tile
+   * @param row 目标行
+   * @param col 目标列
+   * @returns 被消除的 Tile 列表
+   */
+  public applyLightningEffect(row: number, col: number): Tile[] {
+    const eliminatedTiles: Tile[] = [];
+    const size = this.board.getSize();
+
+    // 消除整行
+    for (let c = 0; c < size.cols; c++) {
+      const tile = this.board.getTile(row, c);
+      if (tile && !tile.isObstacle) {
+        eliminatedTiles.push(tile);
+        this.board.removeTile(row, c);
+      }
+    }
+
+    // 消除整列（避免重复添加中心点）
+    for (let r = 0; r < size.rows; r++) {
+      if (r !== row) { // 避免重复消除中心点
+        const tile = this.board.getTile(r, col);
+        if (tile && !tile.isObstacle) {
+          eliminatedTiles.push(tile);
+          this.board.removeTile(r, col);
+        }
+      }
+    }
+
+    return eliminatedTiles;
+  }
+
+  /**
+   * 彩虹炸弹效果：消除所有指定颜色的 Tile
+   * @param targetType 目标颜色类型
+   * @returns 被消除的 Tile 列表
+   */
+  public applyRainbowEffect(targetType: TileType): Tile[] {
+    const eliminatedTiles: Tile[] = [];
+    const size = this.board.getSize();
+
+    // 遍历整个棋盘，消除所有同色 Tile
+    for (let row = 0; row < size.rows; row++) {
+      for (let col = 0; col < size.cols; col++) {
+        const tile = this.board.getTile(row, col);
+        if (tile && !tile.isObstacle && tile.type === targetType) {
+          eliminatedTiles.push(tile);
+          this.board.removeTile(row, col);
+        }
+      }
+    }
+
+    return eliminatedTiles;
+  }
+
+  /**
+   * 处理特殊道具激活
+   * 根据特殊道具类型调用对应的效果方法
+   * @param tile 被激活的特殊道具 Tile
+   * @param targetTile 目标 Tile（用于彩虹炸弹选择颜色）
+   * @returns 被消除的 Tile 列表和分数
+   */
+  public activateSpecialTile(
+    tile: Tile,
+    targetTile?: Tile
+  ): { eliminatedTiles: Tile[]; score: number } {
+    let eliminatedTiles: Tile[] = [];
+
+    switch (tile.specialType) {
+      case SpecialTileType.BOMB:
+        eliminatedTiles = this.applyBombEffect(tile.row, tile.col);
+        break;
+
+      case SpecialTileType.LIGHTNING:
+        eliminatedTiles = this.applyLightningEffect(tile.row, tile.col);
+        break;
+
+      case SpecialTileType.RAINBOW:
+        if (targetTile) {
+          eliminatedTiles = this.applyRainbowEffect(targetTile.type);
+        } else {
+          // 如果没有目标，随机选择一种颜色
+          const availableTypes = this.getAvailableTileTypes();
+          if (availableTypes.length > 0) {
+            const randomType = availableTypes[Math.floor(Math.random() * availableTypes.length)];
+            eliminatedTiles = this.applyRainbowEffect(randomType);
+          }
+        }
+        break;
+
+      default:
+        break;
+    }
+
+    // 计算分数（特殊道具消除的分数倍率更高）
+    const score = this.calculateSpecialEliminationScore(eliminatedTiles, tile.specialType);
+
+    return { eliminatedTiles, score };
+  }
+
+  /**
+   * 获取棋盘上所有可用的 Tile 类型
+   */
+  private getAvailableTileTypes(): TileType[] {
+    const types = new Set<TileType>();
+    const size = this.board.getSize();
+
+    for (let row = 0; row < size.rows; row++) {
+      for (let col = 0; col < size.cols; col++) {
+        const tile = this.board.getTile(row, col);
+        if (tile && !tile.isObstacle) {
+          types.add(tile.type);
+        }
+      }
+    }
+
+    return Array.from(types);
+  }
+
+  /**
+   * 计算特殊道具消除的分数
+   * @param tiles 被消除的 Tile 列表
+   * @param specialType 特殊道具类型
+   * @returns 计算后的分数
+   */
+  private calculateSpecialEliminationScore(
+    tiles: Tile[],
+    specialType: SpecialTileType
+  ): number {
+    if (tiles.length === 0) return 0;
+
+    // 基础分数：每个 Tile 10分
+    const baseScore = tiles.length * 10;
+
+    // 根据特殊道具类型应用倍率
+    switch (specialType) {
+      case SpecialTileType.BOMB:
+        // 火焰宝石：1.5倍
+        return Math.floor(baseScore * 1.5);
+
+      case SpecialTileType.LIGHTNING:
+        // 闪电宝石：2倍
+        return Math.floor(baseScore * 2);
+
+      case SpecialTileType.RAINBOW:
+        // 彩虹炸弹：2.5倍
+        return Math.floor(baseScore * 2.5);
+
+      default:
+        return baseScore;
+    }
+  }
+
+  /**
+   * 检查两个特殊道具是否可以合成
+   * 某些特殊道具组合可以产生更强的效果
+   * @param tile1 第一个特殊道具
+   * @param tile2 第二个特殊道具
+   * @returns 是否可以合成
+   */
+  public canCombineSpecialTiles(tile1: Tile, tile2: Tile): boolean {
+    // 两个特殊道具才能合成
+    if (!tile1.isSpecial || !tile2.isSpecial) {
+      return false;
+    }
+
+    // 必须相邻
+    if (!tile1.isAdjacentTo(tile2)) {
+      return false;
+    }
+
+    // 定义可合成的组合
+    const validCombinations = [
+      [SpecialTileType.BOMB, SpecialTileType.BOMB],
+      [SpecialTileType.BOMB, SpecialTileType.LIGHTNING],
+      [SpecialTileType.LIGHTNING, SpecialTileType.LIGHTNING],
+      [SpecialTileType.RAINBOW, SpecialTileType.BOMB],
+      [SpecialTileType.RAINBOW, SpecialTileType.LIGHTNING],
+      [SpecialTileType.RAINBOW, SpecialTileType.RAINBOW]
+    ];
+
+    return validCombinations.some(
+      ([type1, type2]) =>
+        (tile1.specialType === type1 && tile2.specialType === type2) ||
+        (tile1.specialType === type2 && tile2.specialType === type1)
+    );
+  }
+
+  /**
+   * 合成两个特殊道具，产生更强的效果
+   * @param tile1 第一个特殊道具
+   * @param tile2 第二个特殊道具
+   * @returns 合成后的效果描述
+   */
+  public combineSpecialTiles(
+    tile1: Tile,
+    tile2: Tile
+  ): { eliminatedTiles: Tile[]; score: number; combinationType: string } | null {
+    if (!this.canCombineSpecialTiles(tile1, tile2)) {
+      return null;
+    }
+
+    const type1 = tile1.specialType;
+    const type2 = tile2.specialType;
+    let eliminatedTiles: Tile[] = [];
+    let score = 0;
+    let combinationType = '';
+
+    // 双炸弹：5x5 大范围爆炸
+    if (type1 === SpecialTileType.BOMB && type2 === SpecialTileType.BOMB) {
+      eliminatedTiles = this.applyLargeBombEffect(tile1.row, tile1.col);
+      score = eliminatedTiles.length * 15;
+      combinationType = 'large_bomb';
+    }
+    // 炸弹+闪电：3x3 范围 + 十字消除
+    else if (
+      (type1 === SpecialTileType.BOMB && type2 === SpecialTileType.LIGHTNING) ||
+      (type1 === SpecialTileType.LIGHTNING && type2 === SpecialTileType.BOMB)
+    ) {
+      eliminatedTiles = this.applyBombLightningEffect(tile1.row, tile1.col);
+      score = eliminatedTiles.length * 20;
+      combinationType = 'bomb_lightning';
+    }
+    // 双闪电：3行3列消除
+    else if (type1 === SpecialTileType.LIGHTNING && type2 === SpecialTileType.LIGHTNING) {
+      eliminatedTiles = this.applyDoubleLightningEffect(tile1.row, tile1.col);
+      score = eliminatedTiles.length * 25;
+      combinationType = 'double_lightning';
+    }
+    // 彩虹+炸弹：将所有同色棋子变为炸弹并引爆
+    else if (
+      (type1 === SpecialTileType.RAINBOW && type2 === SpecialTileType.BOMB) ||
+      (type1 === SpecialTileType.BOMB && type2 === SpecialTileType.RAINBOW)
+    ) {
+      eliminatedTiles = this.applyRainbowBombEffect(tile1.row, tile1.col);
+      score = eliminatedTiles.length * 30;
+      combinationType = 'rainbow_bomb';
+    }
+    // 彩虹+闪电：将所有同色棋子变为闪电并引爆
+    else if (
+      (type1 === SpecialTileType.RAINBOW && type2 === SpecialTileType.LIGHTNING) ||
+      (type1 === SpecialTileType.LIGHTNING && type2 === SpecialTileType.RAINBOW)
+    ) {
+      eliminatedTiles = this.applyRainbowLightningEffect(tile1.row, tile1.col);
+      score = eliminatedTiles.length * 35;
+      combinationType = 'rainbow_lightning';
+    }
+    // 双彩虹：清空整个棋盘
+    else if (type1 === SpecialTileType.RAINBOW && type2 === SpecialTileType.RAINBOW) {
+      eliminatedTiles = this.applyDoubleRainbowEffect();
+      score = eliminatedTiles.length * 50;
+      combinationType = 'double_rainbow';
+    }
+
+    return { eliminatedTiles, score, combinationType };
+  }
+
+  /**
+   * 大范围炸弹效果（5x5）
+   */
+  private applyLargeBombEffect(centerRow: number, centerCol: number): Tile[] {
+    const eliminatedTiles: Tile[] = [];
+    const size = this.board.getSize();
+
+    for (let row = centerRow - 2; row <= centerRow + 2; row++) {
+      for (let col = centerCol - 2; col <= centerCol + 2; col++) {
+        if (row >= 0 && row < size.rows && col >= 0 && col < size.cols) {
+          const tile = this.board.getTile(row, col);
+          if (tile && !tile.isObstacle) {
+            eliminatedTiles.push(tile);
+            this.board.removeTile(row, col);
+          }
+        }
+      }
+    }
+
+    return eliminatedTiles;
+  }
+
+  /**
+   * 炸弹+闪电组合效果：3x3范围 + 十字消除
+   */
+  private applyBombLightningEffect(centerRow: number, centerCol: number): Tile[] {
+    const eliminatedTiles: Tile[] = [];
+    const size = this.board.getSize();
+    const eliminatedIds = new Set<string>();
+
+    // 3x3 范围
+    for (let row = centerRow - 1; row <= centerRow + 1; row++) {
+      for (let col = centerCol - 1; col <= centerCol + 1; col++) {
+        if (row >= 0 && row < size.rows && col >= 0 && col < size.cols) {
+          const tile = this.board.getTile(row, col);
+          if (tile && !tile.isObstacle && !eliminatedIds.has(tile.id)) {
+            eliminatedTiles.push(tile);
+            eliminatedIds.add(tile.id);
+            this.board.removeTile(row, col);
+          }
+        }
+      }
+    }
+
+    // 十字延伸（更远距离）
+    const crossDirections = [
+      { row: -2, col: 0 }, { row: 2, col: 0 }, { row: 0, col: -2 }, { row: 0, col: 2 },
+      { row: -3, col: 0 }, { row: 3, col: 0 }, { row: 0, col: -3 }, { row: 0, col: 3 }
+    ];
+
+    for (const dir of crossDirections) {
+      const row = centerRow + dir.row;
+      const col = centerCol + dir.col;
+      if (row >= 0 && row < size.rows && col >= 0 && col < size.cols) {
+        const tile = this.board.getTile(row, col);
+        if (tile && !tile.isObstacle && !eliminatedIds.has(tile.id)) {
+          eliminatedTiles.push(tile);
+          eliminatedIds.add(tile.id);
+          this.board.removeTile(row, col);
+        }
+      }
+    }
+
+    return eliminatedTiles;
+  }
+
+  /**
+   * 双闪电组合效果：3行3列消除
+   */
+  private applyDoubleLightningEffect(centerRow: number, centerCol: number): Tile[] {
+    const eliminatedTiles: Tile[] = [];
+    const size = this.board.getSize();
+    const eliminatedIds = new Set<string>();
+
+    // 中心行及上下行
+    const rowsToClear = [centerRow - 1, centerRow, centerRow + 1].filter(
+      r => r >= 0 && r < size.rows
+    );
+
+    // 中心列及左右列
+    const colsToClear = [centerCol - 1, centerCol, centerCol + 1].filter(
+      c => c >= 0 && c < size.cols
+    );
+
+    // 清除行
+    for (const row of rowsToClear) {
+      for (let col = 0; col < size.cols; col++) {
+        const tile = this.board.getTile(row, col);
+        if (tile && !tile.isObstacle && !eliminatedIds.has(tile.id)) {
+          eliminatedTiles.push(tile);
+          eliminatedIds.add(tile.id);
+          this.board.removeTile(row, col);
+        }
+      }
+    }
+
+    // 清除列（避免重复）
+    for (const col of colsToClear) {
+      for (let row = 0; row < size.rows; row++) {
+        if (!rowsToClear.includes(row)) { // 避免重复清除
+          const tile = this.board.getTile(row, col);
+          if (tile && !tile.isObstacle && !eliminatedIds.has(tile.id)) {
+            eliminatedTiles.push(tile);
+            eliminatedIds.add(tile.id);
+            this.board.removeTile(row, col);
+          }
+        }
+      }
+    }
+
+    return eliminatedTiles;
+  }
+
+  /**
+   * 彩虹+炸弹组合效果：将所有同色棋子变为炸弹并引爆
+   */
+  private applyRainbowBombEffect(_centerRow: number, _centerCol: number): Tile[] {
+    // 随机选择一种颜色
+    const availableTypes = this.getAvailableTileTypes();
+    if (availableTypes.length === 0) return [];
+
+    const targetType = availableTypes[Math.floor(Math.random() * availableTypes.length)];
+    const eliminatedTiles: Tile[] = [];
+    const size = this.board.getSize();
+
+    // 找到所有同色棋子，并引爆它们（3x3范围）
+    for (let row = 0; row < size.rows; row++) {
+      for (let col = 0; col < size.cols; col++) {
+        const tile = this.board.getTile(row, col);
+        if (tile && !tile.isObstacle && tile.type === targetType) {
+          // 移除该棋子
+          eliminatedTiles.push(tile);
+          this.board.removeTile(row, col);
+
+          // 引爆周围 3x3
+          for (let r = row - 1; r <= row + 1; r++) {
+            for (let c = col - 1; c <= col + 1; c++) {
+              if (r >= 0 && r < size.rows && c >= 0 && c < size.cols) {
+                const nearbyTile = this.board.getTile(r, c);
+                if (nearbyTile && !nearbyTile.isObstacle) {
+                  // 检查是否已添加
+                  if (!eliminatedTiles.some(t => t.id === nearbyTile.id)) {
+                    eliminatedTiles.push(nearbyTile);
+                    this.board.removeTile(r, c);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return eliminatedTiles;
+  }
+
+  /**
+   * 彩虹+闪电组合效果：将所有同色棋子变为闪电并引爆
+   */
+  private applyRainbowLightningEffect(_centerRow: number, _centerCol: number): Tile[] {
+    // 随机选择一种颜色
+    const availableTypes = this.getAvailableTileTypes();
+    if (availableTypes.length === 0) return [];
+
+    const targetType = availableTypes[Math.floor(Math.random() * availableTypes.length)];
+    const eliminatedTiles: Tile[] = [];
+    const size = this.board.getSize();
+    const eliminatedIds = new Set<string>();
+
+    // 找到所有同色棋子，并引爆它们（行列消除）
+    for (let row = 0; row < size.rows; row++) {
+      for (let col = 0; col < size.cols; col++) {
+        const tile = this.board.getTile(row, col);
+        if (tile && !tile.isObstacle && tile.type === targetType && !eliminatedIds.has(tile.id)) {
+          // 移除该棋子
+          eliminatedTiles.push(tile);
+          eliminatedIds.add(tile.id);
+          this.board.removeTile(row, col);
+
+          // 消除该棋子所在行和列
+          // 行
+          for (let c = 0; c < size.cols; c++) {
+            const rowTile = this.board.getTile(row, c);
+            if (rowTile && !rowTile.isObstacle && !eliminatedIds.has(rowTile.id)) {
+              eliminatedTiles.push(rowTile);
+              eliminatedIds.add(rowTile.id);
+              this.board.removeTile(row, c);
+            }
+          }
+
+          // 列
+          for (let r = 0; r < size.rows; r++) {
+            if (r !== row) { // 避免重复
+              const colTile = this.board.getTile(r, col);
+              if (colTile && !colTile.isObstacle && !eliminatedIds.has(colTile.id)) {
+                eliminatedTiles.push(colTile);
+                eliminatedIds.add(colTile.id);
+                this.board.removeTile(r, col);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return eliminatedTiles;
+  }
+
+  /**
+   * 双彩虹组合效果：清空整个棋盘
+   */
+  private applyDoubleRainbowEffect(): Tile[] {
+    const eliminatedTiles: Tile[] = [];
+    const size = this.board.getSize();
+
+    for (let row = 0; row < size.rows; row++) {
+      for (let col = 0; col < size.cols; col++) {
+        const tile = this.board.getTile(row, col);
+        if (tile && !tile.isObstacle) {
+          eliminatedTiles.push(tile);
+          this.board.removeTile(row, col);
+        }
+      }
+    }
+
+    return eliminatedTiles;
   }
 }
