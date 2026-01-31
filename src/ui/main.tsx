@@ -7,6 +7,7 @@ import { Achievements } from './components/Achievements';
 import { useSaveStore, initSaveStoreEventListeners } from './stores/saveStore';
 import { initSettingsStoreEventListeners } from './stores/settingsStore';
 import { EventManager } from '../core/utils/EventManager';
+import { GameManager } from '../core/GameManager';
 import { GameEvents } from '../core/types/events';
 
 /**
@@ -86,15 +87,24 @@ const App: React.FC = () => {
   /**
    * 处理关卡选择
    */
-  const handleLevelSelect = (levelId: number) => {
+  const handleLevelSelect = async (levelId: number) => {
     setCurrentLevel(levelId);
     setCurrentScore(0);
     setRemainingMoves(maxMoves);
     setCurrentScreen('game');
-    
-    // 触发关卡开始事件
-    const eventManager = EventManager.getInstance();
-    eventManager.emit(GameEvents.LEVEL_START, { levelId });
+
+    // 启动关卡（通过 GameManager）
+    try {
+      const gameManager = GameManager.getInstance();
+      const success = await gameManager.startLevel(levelId);
+      if (success) {
+        console.log(`[UI] Level ${levelId} started successfully`);
+      } else {
+        console.error(`[UI] Failed to start level ${levelId}`);
+      }
+    } catch (error) {
+      console.error('[UI] Error starting level:', error);
+    }
   };
 
   /**
