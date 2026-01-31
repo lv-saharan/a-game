@@ -7,6 +7,7 @@ import { EventManager } from './utils/EventManager';
 import { ScoreManager } from './managers/ScoreManager';
 import { LevelManager } from './managers/LevelManager';
 import { AudioManager } from './managers/AudioManager';
+import { AchievementManager } from './managers/AchievementManager';
 import { SaveSystem } from '../data/SaveSystem';
 import { GameStateMachine } from './states/GameStateMachine';
 import { Board } from './Board';
@@ -62,6 +63,7 @@ export class GameManager {
   private scoreManager: ScoreManager;
   private levelManager: LevelManager;
   private audioManager: AudioManager;
+  private achievementManager: AchievementManager;
   private saveSystem: SaveSystem;
 
   // 游戏状态机
@@ -104,6 +106,7 @@ export class GameManager {
     this.scoreManager = ScoreManager.getInstance();
     this.levelManager = LevelManager.getInstance();
     this.audioManager = AudioManager.getInstance();
+    this.achievementManager = AchievementManager.getInstance();
     this.saveSystem = SaveSystem.getInstance();
 
     // 如果提供了场景，设置音频管理器的场景
@@ -195,7 +198,7 @@ export class GameManager {
    */
   private loadSaveData(): void {
     const saveData = this.saveSystem.loadOrDefault();
-    
+
     // 恢复关卡进度
     if (saveData.progress.unlockedLevels.length > 0) {
       this.levelManager.restoreFromSave(
@@ -203,6 +206,11 @@ export class GameManager {
         saveData.progress.levelStars,
         saveData.progress.levelScores
       );
+    }
+
+    // 加载成就数据
+    if (saveData.achievements && saveData.achievements.length > 0) {
+      this.achievementManager.loadAchievements(saveData.achievements);
     }
 
     // 更新登录日期
@@ -215,20 +223,23 @@ export class GameManager {
    */
   public saveGame(): boolean {
     const saveData = this.saveSystem.loadOrDefault();
-    
+
     // 更新玩家信息
     saveData.player.level = this.levelManager.getCurrentLevel();
     saveData.player.stars = this.levelManager.getTotalStars();
-    
+
     // 更新关卡进度
     const levelProgress = this.levelManager.exportForSave();
     saveData.progress.unlockedLevels = levelProgress.unlockedLevels;
     saveData.progress.levelStars = levelProgress.levelStars;
     saveData.progress.levelScores = levelProgress.levelScores;
-    
+
+    // 更新成就数据
+    saveData.achievements = this.achievementManager.exportAchievements();
+
     // 更新统计
     saveData.stats.totalPlayTime += this.getCurrentLevelPlayTime();
-    
+
     return this.saveSystem.save(saveData);
   }
 
@@ -424,12 +435,16 @@ export class GameManager {
     // 播放胜利音效
     this.audioManager.playSfx('level_complete');
 
+    // 计算通关时间（用于速度成就）
+    const completionTime = Date.now() - this.levelStartTime;
+
     // 发送关卡完成事件
     this.eventManager.emit(GameEvents.LEVEL_COMPLETE, {
       levelId: this.currentLevel.levelId,
       stars,
       score: this.scoreManager.getScore(),
       remainingMoves: this.currentLevel.remainingMoves,
+      completionTime,
     });
 
     console.log(`[GameManager] Level ${this.currentLevel.levelId} completed with ${stars} stars`);
@@ -666,5 +681,12 @@ export class GameManager {
    */
   public isPaused(): boolean {
     return this.gameStatus === GameStatus.PAUSED;
+  }
+
+  /**
+   * 获取成就管理器
+   */
+  public getAchievementManager(): AchievementManager {
+    return this.achievementManager;
   }
 }

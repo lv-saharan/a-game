@@ -1606,15 +1606,115 @@
 | 第7天 | 1000 | 魔棒×1 + 额外步数×1 |
 | >7天 | 1000+ | 每多1天+50金币 |
 
+## 2026-01-31 - 第二十三阶段：成就系统 ✅
+
+### 已完成步骤
+
+#### 步骤88：创建 AchievementManager ✅
+- **状态**：已完成
+- **文件**：`src/core/managers/AchievementManager.ts`（新建，约350行）
+- **设计模式**：单例模式（Singleton）
+- **成就定义**：12个成就，分为5个类别
+  - **通关成就（milestone）**：新手（10关）、精英（100关）、大师（300关）
+  - **连击成就（combo）**：连连看（10连击）、超神（20连击）、传说（30连击）
+  - **收集成就（collection）**：宝石猎人（10000元素）、障碍克星（5000障碍）
+  - **完美成就（perfect）**：完美主义者（前50关全3星）、完美大师（前100关全3星）
+  - **速度成就（speed）**：闪电侠（10秒通关）、极速传说（5秒通关）
+- **功能**：
+  - `getInstance()` - 获取单例实例
+  - `updateProgress()` / `setProgress()` - 更新成就进度
+  - `unlockAchievement()` - 解锁成就并发送事件
+  - `getAllAchievements()` / `getAchievementsByCategory()` - 查询成就
+  - `loadAchievements()` / `exportAchievements()` - 存档导入导出
+  - `resetAchievements()` - 重置所有成就
+
+#### 步骤89：集成成就系统到 GameManager ✅
+- **状态**：已完成
+- **文件**：`src/core/GameManager.ts`
+- **集成内容**：
+  - 添加 `achievementManager` 成员变量
+  - 在 `loadSaveData()` 中加载成就数据
+  - 在 `saveGame()` 中保存成就数据
+  - 在关卡完成时计算通关时间并触发事件
+  - 添加 `getAchievementManager()` 公共方法
+- **事件监听**：AchievementManager 自动监听
+  - `LEVEL_COMPLETE` - 更新通关成就、检查速度成就
+  - `TILE_MATCHED` - 更新收集成就、检查连击成就
+  - `OBSTACLE_CLEARED` - 更新障碍清除成就
+
+#### 步骤90：持久化成就数据 ✅
+- **状态**：已完成
+- **文件**：`src/data/SaveSystem.ts`（已有成就迁移逻辑）
+- **数据流**：
+  - **保存**：`GameManager.saveGame()` → `achievementManager.exportAchievements()` → `SaveSystem.save()`
+  - **加载**：`SaveSystem.load()` → `GameManager.loadSaveData()` → `achievementManager.loadAchievements()`
+- **存档结构**：`GameSaveData.achievements: Achievement[]`
+
+#### 步骤91：编写成就系统测试 ✅
+- **状态**：已完成
+- **文件**：`src/core/managers/AchievementManager.test.ts`（新建，约350行）
+- **测试覆盖**：
+  - **单例模式测试**（2个测试）：实例唯一性、reset功能
+  - **初始化测试**（3个测试）：成就数量、初始状态、属性设置
+  - **进度更新测试**（5个测试）：updateProgress、setProgress、边界检查
+  - **解锁测试**（5个测试）：解锁、解锁时间、重复解锁、自动解锁
+  - **查询测试**（6个测试）：按类别查询、已解锁/未解锁、边界情况
+  - **事件监听测试**（7个测试）：关卡完成、消除、障碍物、速度成就
+  - **存档测试**（3个测试）：导出、加载、异常处理
+  - **统计测试**（2个测试）：统计信息、解锁计数
+  - **重置测试**（2个测试）：重置功能、保留定义
+  - **定义测试**（2个测试）：成就ID、奖励配置
+- **测试结果**：36个测试全部通过 ✅
+
+### 第二十三阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过（无错误）
+- **单元测试**：`npm run test -- --run AchievementManager.test.ts` ✅ 36/36 通过
+- **创建的文件**：
+  - `src/core/managers/AchievementManager.ts`（新建，约350行）
+  - `src/core/managers/AchievementManager.test.ts`（新建，约350行）
+- **修改的文件**：
+  - `src/core/GameManager.ts`（集成成就管理器，约+20行）
+  - `src/core/types/events.ts`（添加成就相关事件）
+
+### 成就系统 API 总结
+
+| 方法 | 位置 | 功能 |
+|------|------|------|
+| `getInstance()` | AchievementManager | 获取单例实例 |
+| `updateProgress(id, progress)` | AchievementManager | 增加成就进度 |
+| `unlockAchievement(id)` | AchievementManager | 解锁成就 |
+| `getAllAchievements()` | AchievementManager | 获取所有成就 |
+| `getUnlockedAchievements()` | AchievementManager | 获取已解锁成就 |
+| `exportAchievements()` | AchievementManager | 导出成就数据（存档用） |
+| `loadAchievements(data)` | AchievementManager | 加载成就数据（读档用） |
+| `getAchievementManager()` | GameManager | 获取成就管理器 |
+
+### 成就奖励表
+
+| 成就ID | 名称 | 目标 | 奖励金币 | 额外奖励 |
+|--------|------|------|----------|----------|
+| milestone_novice | 新手 | 通关10关 | 500 | - |
+| milestone_elite | 精英 | 通关100关 | 2000 | 炸弹×1 |
+| milestone_master | 大师 | 通关300关 | 5000 | 魔棒×1 |
+| combo_10 | 连连看 | 10连击 | 200 | - |
+| combo_20 | 超神 | 20连击 | 500 | 橡皮擦×1 |
+| combo_30 | 传说 | 30连击 | 1000 | 额外步数×1 |
+| collection_gem_hunter | 宝石猎人 | 消除10000元素 | 3000 | - |
+| collection_obstacle_buster | 障碍克星 | 清除5000障碍 | 3000 | - |
+| perfect_perfectionist | 完美主义者 | 前50关全3星 | 10000 | - |
+| perfect_master | 完美大师 | 前100关全3星 | 10000 | - |
+| speed_lightning | 闪电侠 | 10秒通关 | 1000 | - |
+| speed_legend | 极速传说 | 5秒通关 | 1000 | - |
+
 ### 下一步计划
 
 #### 等待用户验证
-- **验证命令**：`npm run test -- --run SaveSystem.test.ts`
-- **期望结果**：42个测试全部通过
-- **验证通过后**：开始第二十三阶段（步骤88-91：成就系统）
+- **验证命令**：`npm run test -- --run AchievementManager.test.ts`
+- **期望结果**：36个测试全部通过
+- **验证通过后**：开始第二十四阶段（步骤92-95：每日任务系统）
 
 ---
 
-**最后更新**：2026-01-31 20:05
-**当前阶段**：第二十二阶段 ✅ 完成（等待用户验证）
-**总进度**：80/104 步骤（76.9%）
+**最后更新**：2026-01-31 20:30
+**当前阶段**：第二十三阶段 ✅ 完成（等待用户验证）
+**总进度**：84/104 步骤（80.8%）
