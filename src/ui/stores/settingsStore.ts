@@ -27,7 +27,7 @@ export const AVAILABLE_THEMES = [
   { id: 'spring', name: '春节', unlockRequirement: -1 }, // 特殊节日主题
 ] as const;
 
-export type ThemeId = (typeof AVAILABLE_THEMES)[number]['id'];
+export type ThemeId = 'classic' | 'forest' | 'ocean' | 'space' | 'halloween' | 'spring';
 
 /**
  * SettingsStore 状态接口

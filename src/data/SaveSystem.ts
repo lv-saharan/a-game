@@ -7,6 +7,7 @@ import {
   type InventoryItem,
 } from '../data/types/save';
 import type { LevelProgress } from '../data/types/level';
+import type { ThemeId } from '../data/types/theme';
 
 /**
  * 每日签到奖励配置
@@ -298,7 +299,7 @@ export class SaveSystem {
         effectsEnabled: (settings.effectsEnabled as boolean) ?? migrated.settings.effectsEnabled,
         vibrationEnabled: (settings.vibrationEnabled as boolean) ?? migrated.settings.vibrationEnabled,
         language: (settings.language as string) || migrated.settings.language,
-        theme: (settings.theme as string) || migrated.settings.theme,
+        theme: ((settings.theme as ThemeId) || migrated.settings.theme) as ThemeId,
         showHints: (settings.showHints as boolean) ?? migrated.settings.showHints,
       };
     }

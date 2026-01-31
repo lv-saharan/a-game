@@ -1,6 +1,7 @@
 // 存档数据类型定义
 
 import type { LevelProgress, DailyChallengeConfig } from './level';
+import type { ThemeId } from './theme';
 
 /**
  * 存档版本号
@@ -44,7 +45,7 @@ export interface GameSettings {
   effectsEnabled: boolean; // 特效开关
   vibrationEnabled: boolean; // 震动开关（移动端）
   language: string;        // 语言设置
-  theme: string;           // 主题设置
+  theme: ThemeId;          // 主题设置
   showHints: boolean;      // 是否显示提示
 }
 

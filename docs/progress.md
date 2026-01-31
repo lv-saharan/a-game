@@ -1706,15 +1706,118 @@
 | speed_lightning | 闪电侠 | 10秒通关 | 1000 | - |
 | speed_legend | 极速传说 | 5秒通关 | 1000 | - |
 
+## 2026-01-31 - 第二十四阶段：主题系统 ✅
+
+### 已完成步骤
+
+#### 步骤92：定义主题配置 ✅
+- **状态**：已完成
+- **文件**：
+  - `src/data/config/themes.json`（新建）- 6个主题配置
+  - `src/data/types/theme.ts`（新建）- 主题类型定义
+- **主题列表**：
+  - **经典（classic）**：默认主题，经典宝石风格
+  - **森林（forest）**：100星解锁，森林自然风格
+  - **海洋（ocean）**：300星解锁，深海蓝色风格
+  - **太空（space）**：500星解锁，宇宙星空风格
+  - **万圣节（halloween）**：节日限定，南瓜橙色风格
+  - **春节（spring）**：节日限定，喜庆红色风格
+- **配置内容**：主题ID、名称、描述、背景色、宝石颜色、解锁条件
+
+#### 步骤93：实现主题切换逻辑 ✅
+- **状态**：已完成
+- **文件**：`src/data/ThemeManager.ts`（新建，约200行）
+- **设计模式**：单例模式（Singleton）
+- **功能**：
+  - `getAllThemes()` - 获取所有主题配置
+  - `setTheme(themeId)` - 切换当前主题
+  - `unlockTheme(themeId)` - 解锁主题
+  - `checkUnlockCondition()` - 检查解锁条件
+  - `tryUnlockThemes(totalStars)` - 基于星数自动解锁
+  - `getUnlockProgress()` - 获取解锁进度百分比
+  - `getGemColor()` / `getBackgroundColor()` - 获取主题颜色
+  - `exportUnlockedThemes()` / `loadUnlockedThemes()` - 存档导入导出
+- **settingsStore 集成**：已有的主题切换功能（setTheme、isThemeUnlocked、getUnlockedThemes）
+
+#### 步骤94：创建主题选择 UI ✅
+- **状态**：已完成
+- **文件**：`src/ui/components/ThemeSelect.tsx`（新建，约250行）
+- **功能**：
+  - **主题网格**：6个主题的卡片式展示
+  - **主题预览**：每个主题显示背景色和宝石颜色样本
+  - **解锁状态**：显示锁定/解锁状态，解锁进度条
+  - **星数显示**：顶部显示当前总星数和已解锁主题数
+  - **解锁提示**：新主题解锁时显示庆祝动画
+  - **切换功能**：点击已解锁主题即可切换
+- **UI 组件**：
+  - `ThemeSelect` - 主组件
+  - `ThemeCard` - 单个主题卡片
+
+#### 步骤95：编写主题系统测试 ✅
+- **状态**：已完成
+- **文件**：`src/data/ThemeManager.test.ts`（新建，约250行）
+- **测试覆盖**：
+  - **单例模式测试**（2个测试）：实例唯一性、reset功能
+  - **主题加载测试**（3个测试）：加载数量、默认主题、属性完整性
+  - **主题切换测试**（4个测试）：默认主题、切换成功、切换失败、不存在主题
+  - **主题解锁测试**（4个测试）：默认解锁、解锁功能、重复解锁、不存在主题
+  - **解锁条件测试**（4个测试）：经典主题、森林/海洋/太空主题星数要求
+  - **自动解锁测试**（3个测试）：满足条件解锁、不重复解锁、多主题解锁
+  - **解锁进度测试**（3个测试）：已解锁100%、进度计算、不超过100%
+  - **主题列表测试**（2个测试）：已解锁列表、未解锁列表
+  - **颜色获取测试**（2个测试）：宝石颜色、背景颜色、不同主题不同颜色
+  - **存档测试**（3个测试）：导出、加载、异常处理
+  - **重置测试**（2个测试）：重置功能、默认主题保持解锁
+- **测试结果**：33个测试全部通过 ✅
+
+### 第二十四阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过（无错误）
+- **单元测试**：`npm run test -- --run ThemeManager.test.ts` ✅ 33/33 通过
+- **创建的文件**：
+  - `src/data/config/themes.json`（新建，6个主题配置）
+  - `src/data/types/theme.ts`（新建，类型定义）
+  - `src/data/ThemeManager.ts`（新建，约200行）
+  - `src/data/ThemeManager.test.ts`（新建，约250行）
+  - `src/ui/components/ThemeSelect.tsx`（新建，约250行）
+- **修改的文件**：
+  - `src/data/types/save.ts`（添加 ThemeId 导入，修改 theme 字段类型）
+  - `src/data/SaveSystem.ts`（添加 ThemeId 导入，修复类型）
+  - `src/ui/stores/settingsStore.ts`（修改 ThemeId 类型定义）
+
+### 主题系统 API 总结
+
+| 方法 | 位置 | 功能 |
+|------|------|------|
+| `getAllThemes()` | ThemeManager | 获取所有主题配置 |
+| `setTheme(themeId)` | ThemeManager | 切换当前主题 |
+| `unlockTheme(themeId)` | ThemeManager | 解锁主题 |
+| `isThemeUnlocked(themeId)` | ThemeManager | 检查是否已解锁 |
+| `tryUnlockThemes(stars)` | ThemeManager | 基于星数自动解锁 |
+| `getUnlockProgress(themeId, stars)` | ThemeManager | 获取解锁进度 |
+| `getGemColor(type)` | ThemeManager | 获取宝石颜色 |
+| `getBackgroundColor()` | ThemeManager | 获取背景颜色 |
+| `ThemeSelect` | ThemeSelect.tsx | React 主题选择组件 |
+
+### 主题解锁条件
+
+| 主题 | 解锁条件 | 星数要求 |
+|------|----------|----------|
+| 经典 | 默认解锁 | 0 |
+| 森林 | 累计星数 | 100 |
+| 海洋 | 累计星数 | 300 |
+| 太空 | 累计星数 | 500 |
+| 万圣节 | 节日限定 | 事件触发 |
+| 春节 | 节日限定 | 事件触发 |
+
 ### 下一步计划
 
 #### 等待用户验证
-- **验证命令**：`npm run test -- --run AchievementManager.test.ts`
-- **期望结果**：36个测试全部通过
-- **验证通过后**：开始第二十四阶段（步骤92-95：每日任务系统）
+- **验证命令**：`npm run test -- --run ThemeManager.test.ts`
+- **期望结果**：33个测试全部通过
+- **验证通过后**：开始第二十五阶段（步骤96-99：性能优化）
 
 ---
 
-**最后更新**：2026-01-31 20:30
-**当前阶段**：第二十三阶段 ✅ 完成（等待用户验证）
-**总进度**：84/104 步骤（80.8%）
+**最后更新**：2026-01-31 21:25
+**当前阶段**：第二十四阶段 ✅ 完成（等待用户验证）
+**总进度**：88/104 步骤（84.6%）
