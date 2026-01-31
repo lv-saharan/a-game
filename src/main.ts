@@ -9,6 +9,7 @@ const uiContainer = document.getElementById('ui-root');
 if (uiContainer) {
   const root = createRoot(uiContainer);
   // TODO: 渲染 React 应用
+  void root;
   console.log('React UI container ready');
 }
 

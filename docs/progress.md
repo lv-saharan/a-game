@@ -118,21 +118,546 @@
 5. **问题**：npm install 超时
    - **解决**：使用 `--legacy-peer-deps` 和 `--force` 参数
 
+## 2026-01-31 - 第二阶段：类型定义 ✅
+
+### 已完成步骤
+
+#### 步骤7：定义核心数据类型（tile.ts）✅
+- **状态**：已完成
+- **文件**：`src/core/types/tile.ts`
+- **内容**：
+  - `TileType` 枚举（6种基础元素：红、蓝、绿、黄、紫、橙）
+  - `SpecialTileType` 枚举（火焰、闪电、彩虹）
+  - `Tile` 接口（位置、类型、特殊状态）
+  - `Position` 接口（坐标）
+  - `ObstacleType` 枚举（冰层、石块、铁链等）
+  - `Obstacle` 接口（障碍物属性）
+  - `MatchResult` 接口（匹配结果）
+  - `BoardSize` 接口（棋盘大小）
+  - `Difficulty` 枚举（难度等级）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤8：定义游戏事件类型（events.ts）✅
+- **状态**：已完成
+- **文件**：`src/core/types/events.ts`
+- **内容**：
+  - `GameEvents` 枚举（30+ 游戏事件）
+  - 事件数据接口（TileEventData、SwapEventData、MatchEventData 等）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤9：定义关卡数据结构（level.ts）✅
+- **状态**：已完成
+- **文件**：`src/data/types/level.ts`
+- **内容**：
+  - `GoalType` 枚举（分数、收集、清除障碍等目标类型）
+  - `Goal` 接口（关卡目标）
+  - `ObstacleConfig` 接口（障碍物配置）
+  - `LevelConfig` 接口（完整关卡配置）
+  - `LevelProgress` 接口（关卡进度）
+  - `ChapterConfig` 接口（章节配置）
+  - `DailyChallengeConfig` 接口（每日挑战）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤10：定义存档数据结构（save.ts）✅
+- **状态**：已完成
+- **文件**：`src/data/types/save.ts`
+- **内容**：
+  - `Achievement` 接口（成就系统）
+  - `InventoryItem` 接口（道具库存）
+  - `GameSettings` 接口（游戏设置）
+  - `PlayerStats` 接口（玩家统计）
+  - `DailyRewardData` 接口（每日签到）
+  - `GameSaveData` 接口（完整存档数据）
+  - `DEFAULT_SAVE_DATA` 常量（默认初始数据）
+- **验证**：TypeScript 类型检查通过
+
+### 第二阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过（无错误）
+- **创建的文件**：
+  - `src/core/types/tile.ts`（已存在，已完善）
+  - `src/core/types/events.ts`（新建）
+  - `src/data/types/level.ts`（新建）
+  - `src/data/types/save.ts`（新建）
+
+## 2026-01-31 - 第三阶段：事件系统 ✅
+
+### 已完成步骤
+
+#### 步骤11：实现事件管理器（EventManager.ts）✅
+- **状态**：已完成
+- **文件**：`src/core/utils/EventManager.ts`
+- **设计模式**：单例模式（Singleton）
+- **功能**：
+  - `getInstance()` - 获取单例实例
+  - `on(event, handler)` - 注册事件监听器，返回取消订阅函数
+  - `once(event, handler)` - 注册一次性监听器
+  - `off(event, handler?)` - 移除监听器
+  - `emit(event, data?)` - 触发事件
+  - `listenerCount(event)` - 获取指定事件监听器数量
+  - `totalListenerCount()` - 获取总监听器数量
+  - `hasListeners(event)` - 检查是否有监听器
+  - `removeAllListeners()` - 移除所有监听器
+  - `reset()` - 重置单例（用于测试）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤12：编写事件管理器测试（EventManager.test.ts）✅
+- **状态**：已完成
+- **文件**：`src/core/utils/EventManager.test.ts`
+- **测试覆盖**：
+  - 单例模式测试（实例唯一性、reset 功能）
+  - 事件注册与触发测试
+  - 多个监听器测试
+  - 不同事件独立监听测试
+  - 一次性事件监听测试
+  - 取消订阅测试（off 和返回函数方式）
+  - 监听器计数测试
+  - 检查监听器存在测试
+  - 移除所有监听器测试
+  - 自定义字符串事件测试
+  - 无数据触发测试
+- **测试结果**：16个测试全部通过 ✅
+
+### 第三阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过
+- **单元测试**：`npm run test -- --run EventManager.test.ts` ✅ 16/16 通过
+- **创建的文件**：
+  - `src/core/utils/EventManager.ts`（新建）
+  - `src/core/utils/EventManager.test.ts`（新建）
+
+## 2026-01-31 - 第四阶段：棋子系统 ✅
+
+### 已完成步骤
+
+#### 步骤13：创建 Tile 类 ✅
+- **状态**：已完成
+- **文件**：`src/core/Tile.ts`
+- **内容**：
+  - `TileState` 枚举（idle、selected、matching、falling、destroyed）
+  - `Tile` 类（位置、类型、特殊状态、纹理、锁定状态）
+  - 方法：getPosition、setPosition、isAdjacentTo、isSameTypeAs、select、deselect、destroy 等
+  - 静态方法 generateId 用于生成唯一ID
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤14：实现 TileFactory ✅
+- **状态**：已完成
+- **文件**：`src/core/factories/TileFactory.ts`
+- **设计模式**：工厂模式（Factory）+ 单例模式
+- **功能**：
+  - `create()` - 创建普通棋子
+  - `createSpecial()` - 创建特殊棋子
+  - `createRandom()` - 创建随机类型棋子
+  - `createBatch()` - 批量创建棋子
+  - `createSpecialFromMatch()` - 根据匹配数创建特殊棋子
+  - `cloneTile()` - 克隆棋子
+  - `createObstacle()` - 创建障碍物棋子
+  - 支持随机种子（用于测试）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤15：实现 Board 类 ✅
+- **状态**：已完成
+- **文件**：`src/core/Board.ts`
+- **功能**：
+  - 8x8（可配置）二维数组管理
+  - `getTile/setTile` - 获取/设置棋子
+  - `swapTiles` - 交换两个棋子
+  - `removeTile` - 移除棋子
+  - `applyGravity` - 重力下落算法
+  - `fillEmptySpaces` - 填充空位
+  - `getAdjacentTiles` - 获取相邻棋子
+  - `isValidPosition` - 位置边界检查
+  - `clone` - 棋盘克隆
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤16：编写棋子系统测试 ✅
+- **状态**：已完成
+- **文件**：`src/core/Board.test.ts`
+- **测试覆盖**：
+  - 初始化测试（默认尺寸、自定义尺寸）
+  - 棋子操作测试（设置、获取、移除）
+  - 位置验证测试
+  - 交换棋子测试
+  - 相邻检查测试
+  - 填充棋盘测试
+  - 重力下落测试（含障碍物场景）
+  - 行列操作测试
+  - 按类型获取测试
+  - 清空棋盘测试
+  - 克隆棋盘测试
+  - 棋盘状态检查测试
+- **测试结果**：24个测试全部通过 ✅
+
+### 第四阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过
+- **单元测试**：`npm run test -- --run Board.test.ts` ✅ 24/24 通过
+- **创建的文件**：
+  - `src/core/Tile.ts`（新建）
+  - `src/core/factories/TileFactory.ts`（新建）
+  - `src/core/Board.ts`（新建）
+  - `src/core/Board.test.ts`（新建）
+
+## 2026-01-31 - 第五阶段：对象池 ✅
+
+### 已完成步骤
+
+#### 步骤17：实现 TilePool ✅
+- **状态**：已完成
+- **文件**：`src/core/utils/TilePool.ts`
+- **设计模式**：对象池模式（Object Pool）
+- **功能**：
+  - `initialize()` - 预创建对象池
+  - `get(textureKey)` - 从池中获取 Sprite（自动复用或扩容）
+  - `release(sprite)` - 释放 Sprite 回池中
+  - `grow(textureKey, count)` - 手动扩容
+  - `clear()` - 清空池（销毁所有 Sprite）
+  - `getStats()` - 获取池统计信息
+  - `getTextureStats(textureKey)` - 获取指定纹理的统计
+  - `isFull()` - 检查池是否已满
+- **性能优化**：
+  - 按纹理分组管理，提高查找效率
+  - 自动扩容机制（可配置）
+  - 释放时重置 Sprite 状态
+  - 统计复用次数，监控性能
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤18：编写对象池测试 ✅
+- **状态**：已完成
+- **文件**：`src/core/utils/TilePool.test.ts`
+- **测试覆盖**：
+  - 初始化测试（默认配置、自定义配置）
+  - 获取和释放测试（复用、状态重置）
+  - 自动扩容测试
+  - 手动扩容测试
+  - 统计信息测试
+  - 池状态检查测试
+  - 清空池测试
+  - 多纹理支持测试
+  - 边界情况测试（释放外部 Sprite、重复释放）
+- **测试结果**：20个测试全部通过 ✅
+
+### 第五阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过
+- **单元测试**：`npm run test -- --run TilePool.test.ts` ✅ 20/20 通过
+- **创建的文件**：
+  - `src/core/utils/TilePool.ts`（新建）
+  - `src/core/utils/TilePool.test.ts`（新建）
+
+## 2026-01-31 - 第六阶段：匹配引擎 ✅
+
+### 已完成步骤
+
+#### 步骤19：定义匹配策略接口 ✅
+- **状态**：已完成
+- **文件**：`src/core/strategies/IMatchStrategy.ts`
+- **设计模式**：策略模式（Strategy）
+- **内容**：
+  - `IMatchStrategy` 接口（execute、canMatch 方法）
+  - `MatchResult` 接口（matchedTiles、score、specialCreated 等）
+  - `BaseMatchStrategy` 抽象类（提供通用逻辑）
+  - `MatchStrategyFactory` 工厂类（策略注册和获取）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤20：实现 NormalMatchStrategy ✅
+- **状态**：已完成
+- **文件**：`src/core/strategies/NormalMatchStrategy.ts`
+- **功能**：
+  - 3连消除逻辑
+  - 基础分数计算（每个棋子10分）
+  - 不生成特殊棋子
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤21：实现 LTMatchStrategy ✅
+- **状态**：已完成
+- **文件**：`src/core/strategies/LTMatchStrategy.ts`
+- **功能**：
+  - L型/T型4连检测
+  - 分数倍率1.5
+  - 生成闪电宝石（Lightning）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤22：实现 FiveMatchStrategy ✅
+- **状态**：已完成
+- **文件**：`src/core/strategies/FiveMatchStrategy.ts`
+- **功能**：
+  - 5连成一线检测
+  - 分数倍率2.0
+  - 生成彩虹炸弹（Rainbow）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤23：实现 Match3Engine ✅
+- **状态**：已完成
+- **文件**：`src/core/Match3Engine.ts`
+- **功能**：
+  - `findMatches()` - 横向+纵向匹配检测
+  - `swapTiles()` - 交换验证（自动恢复无效交换）
+  - `hasValidMoves()` - 检查可行移动
+  - `getHint()` - 获取提示
+  - `eliminateMatches()` - 消除匹配棋子
+  - `applyGravityAndFill()` - 重力下落+填充
+  - 支持自定义策略注册
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤24：编写匹配引擎测试 ✅
+- **状态**：已完成
+- **文件**：`src/core/Match3Engine.test.ts`
+- **测试覆盖**：
+  - 横向/纵向3连检测
+  - 十字形匹配检测
+  - 交换验证（成功/失败/不相邻）
+  - 特殊棋子生成（彩虹炸弹）
+  - 分数计算
+  - 有效移动检查
+  - 提示获取
+  - 消除和重力
+  - 障碍物处理
+- **测试结果**：16个测试全部通过 ✅
+
+### 第六阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过
+- **单元测试**：`npm run test -- --run Match3Engine.test.ts` ✅ 16/16 通过
+- **创建的文件**：
+  - `src/core/strategies/IMatchStrategy.ts`（新建）
+  - `src/core/strategies/NormalMatchStrategy.ts`（新建）
+  - `src/core/strategies/LTMatchStrategy.ts`（新建）
+  - `src/core/strategies/FiveMatchStrategy.ts`（新建）
+  - `src/core/Match3Engine.ts`（新建）
+  - `src/core/Match3Engine.test.ts`（新建）
+
+## 2026-01-31 - 第七阶段：游戏状态机 ✅
+
+### 已完成步骤
+
+#### 步骤25：定义游戏状态接口 ✅
+- **状态**：已完成
+- **文件**：`src/core/states/IGameState.ts`
+- **设计模式**：状态模式（State）
+- **内容**：
+  - `GameStateType` 枚举（idle、matching、falling、paused、game_over、level_complete）
+  - `IGameState` 接口（enter、exit、update、handleInput 方法）
+  - `IGameContext` 接口（engine、board、eventManager、isInputEnabled）
+  - `BaseGameState` 抽象类（提供通用计时器逻辑）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤26：实现 IdleState ✅
+- **状态**：已完成
+- **文件**：`src/core/states/IdleState.ts`
+- **功能**：
+  - 等待玩家输入状态
+  - 启用输入处理
+  - 棋子选择和交换逻辑
+  - 选中状态管理（selectTile、clearSelection）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤27：实现 MatchingState ✅
+- **状态**：已完成
+- **文件**：`src/core/states/MatchingState.ts`
+- **功能**：
+  - 匹配检查状态
+  - 执行匹配逻辑
+  - 播放消除动画（500ms）
+  - 发送匹配事件和分数更新
+  - 动画完成后触发 ELIMINATE_COMPLETE 事件
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤28：实现 FallingState ✅
+- **状态**：已完成
+- **文件**：`src/core/states/FallingState.ts`
+- **功能**：
+  - 重力下落状态
+  - 执行重力下落和填充
+  - 播放下落动画（600ms）
+  - 发送下落事件
+  - 动画完成后触发 FALL_COMPLETE 事件
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤29：实现 GameStateMachine ✅
+- **状态**：已完成
+- **文件**：`src/core/states/GameStateMachine.ts`
+- **功能**：
+  - 状态机管理
+  - 自动状态转换（Idle → Matching → Falling → Idle）
+  - 事件驱动的状态切换
+  - 状态生命周期管理（start、stop、update）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤30：编写状态机测试 ✅
+- **状态**：已完成
+- **文件**：`src/core/states/GameStateMachine.test.ts`
+- **测试覆盖**：
+  - 基本操作测试（启动、停止、状态切换）
+  - 状态转换测试（Idle → Matching → Falling）
+  - IdleState 功能测试（输入启用、棋子选择）
+  - MatchingState 功能测试（匹配获取）
+  - FallingState 功能测试（下落信息获取）
+  - 事件系统测试
+  - 边界情况测试
+- **测试结果**：19个测试全部通过 ✅
+
+### 第七阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过
+- **单元测试**：`npm run test -- --run GameStateMachine.test.ts` ✅ 19/19 通过
+- **创建的文件**：
+  - `src/core/states/IGameState.ts`（新建）
+  - `src/core/states/IdleState.ts`（新建）
+  - `src/core/states/MatchingState.ts`（新建）
+  - `src/core/states/FallingState.ts`（新建）
+  - `src/core/states/GameStateMachine.ts`（新建）
+  - `src/core/states/GameStateMachine.test.ts`（新建）
+
+## 2026-01-31 - 第八阶段：管理器系统 ✅
+
+### 已完成步骤
+
+#### 步骤31：实现 ScoreManager ✅
+- **状态**：已完成
+- **文件**：`src/core/managers/ScoreManager.ts`
+- **设计模式**：单例模式（Singleton）+ 观察者模式
+- **功能**：
+  - `addScore()` - 添加分数（支持连击倍率）
+  - `getScore()/resetScore()` - 获取/重置分数
+  - `incrementCombo()/resetCombo()` - 连击管理
+  - `calculateStars()` - 星级评价计算（根据难度）
+  - `isTargetReached()` - 检查目标达成
+  - `getProgressPercentage()` - 获取进度百分比
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤32：实现 LevelManager ✅
+- **状态**：已完成
+- **文件**：`src/core/managers/LevelManager.ts`
+- **设计模式**：单例模式
+- **功能**：
+  - `loadLevel()` - 异步加载关卡配置
+  - `isLevelUnlocked()/unlockLevel()` - 关卡解锁检查/解锁
+  - `setCurrentLevel()/getCurrentLevel()` - 当前关卡管理
+  - `recordLevelComplete()` - 记录关卡完成
+  - `getLevelProgress()` - 获取关卡进度
+  - `restoreFromSave()/exportForSave()` - 存档导入导出
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤33：实现 AudioManager ✅
+- **状态**：已完成
+- **文件**：`src/core/managers/AudioManager.ts`
+- **设计模式**：单例模式
+- **功能**：
+  - `playBgm()/stopBgm()/pauseBgm()/resumeBgm()` - BGM 控制
+  - `playSfx()` - 音效播放
+  - `setMasterVolume()/setBgmVolume()/setSfxVolume()` - 音量控制
+  - `toggleMute()/isMuted()` - 静音功能
+  - 设置持久化到 localStorage
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤34：编写管理器测试 ✅
+- **状态**：已完成
+- **测试文件**：
+  - `src/core/managers/ScoreManager.test.ts`（27个测试）
+  - `src/core/managers/LevelManager.test.ts`（21个测试）
+  - `src/core/managers/AudioManager.test.ts`（10个测试）
+- **测试覆盖**：
+  - 单例模式测试
+  - 分数管理测试
+  - 连击系统测试
+  - 星级计算测试
+  - 事件系统测试
+  - 关卡解锁测试
+  - 关卡完成记录测试
+  - 存档导入导出测试
+  - 音量控制测试
+  - 静音功能测试
+- **测试结果**：58个测试全部通过 ✅
+
+### 第八阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过
+- **单元测试**：
+  - `npm run test -- --run ScoreManager.test.ts` ✅ 27/27 通过
+  - `npm run test -- --run LevelManager.test.ts` ✅ 21/21 通过
+  - `npm run test -- --run AudioManager.test.ts` ✅ 10/10 通过
+- **创建的文件**：
+  - `src/core/managers/ScoreManager.ts`（新建）
+  - `src/core/managers/ScoreManager.test.ts`（新建）
+  - `src/core/managers/LevelManager.ts`（新建）
+  - `src/core/managers/LevelManager.test.ts`（新建）
+  - `src/core/managers/AudioManager.ts`（新建）
+  - `src/core/managers/AudioManager.test.ts`（新建）
+
+## 2026-01-31 - 第九阶段：命令模式 ✅
+
+### 已完成步骤
+
+#### 步骤35：定义命令接口 ✅
+- **状态**：已完成
+- **文件**：`src/core/commands/ICommand.ts`
+- **设计模式**：命令模式（Command）
+- **内容**：
+  - `ICommand` 接口（execute、undo、getDescription、canExecute、canUndo 方法）
+  - `CommandResult` 接口（执行结果）
+  - `BaseCommand` 抽象类（提供通用命令逻辑）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤36：实现 SwapTileCommand ✅
+- **状态**：已完成
+- **文件**：`src/core/commands/SwapTileCommand.ts`
+- **功能**：
+  - 交换两个相邻棋子
+  - 保存原始位置用于撤销
+  - 检查相邻性和锁定状态
+  - 支持撤销（再次交换恢复原状）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤37：实现 CommandHistory ✅
+- **状态**：已完成
+- **文件**：`src/core/commands/CommandHistory.ts`
+- **功能**：
+  - `execute()` - 执行命令并添加到历史
+  - `undo()` - 撤销上一个命令
+  - `redo()` - 重做上一个撤销的命令
+  - `canUndo()/canRedo()` - 检查是否可以撤销/重做
+  - 双栈结构（undoStack/redoStack）
+  - 最大历史记录限制（默认50条）
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤38：编写命令模式测试 ✅
+- **状态**：已完成
+- **测试文件**：
+  - `src/core/commands/CommandHistory.test.ts`（12个测试）
+  - `src/core/commands/SwapTileCommand.test.ts`（11个测试）
+- **测试覆盖**：
+  - 基本操作测试（执行、撤销、重做）
+  - 边界检查测试（不相邻、锁定、重复执行）
+  - 栈大小限制测试
+  - 清空功能测试
+  - 命令描述测试
+  - 原始位置保存测试
+- **测试结果**：23个测试全部通过 ✅
+
+### 第九阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过
+- **单元测试**：
+  - `npm run test -- --run CommandHistory.test.ts` ✅ 12/12 通过
+  - `npm run test -- --run SwapTileCommand.test.ts` ✅ 11/11 通过
+- **创建的文件**：
+  - `src/core/commands/ICommand.ts`（新建）
+  - `src/core/commands/SwapTileCommand.ts`（新建）
+  - `src/core/commands/CommandHistory.ts`（新建）
+  - `src/core/commands/CommandHistory.test.ts`（新建）
+  - `src/core/commands/SwapTileCommand.test.ts`（新建）
+
 ### 下一步计划
 
-#### 第二阶段：类型定义（步骤7-10）
-- [ ] 步骤7：定义核心数据类型（tile.ts）- 已部分完成
-- [ ] 步骤8：定义游戏事件类型（events.ts）
-- [ ] 步骤9：定义关卡数据结构（level.ts）
-- [ ] 步骤10：定义存档数据结构（save.ts）
+#### 第十阶段：Phaser 场景（步骤39-45）
+- [ ] 步骤39：创建 LoadingScene
+- [ ] 步骤40：创建 MenuScene
+- [ ] 步骤41：创建 GameScene 基础
+- [ ] 步骤42：在 GameScene 中集成 Board
+- [ ] 步骤43：在 GameScene 中集成输入处理
+- [ ] 步骤44：在 GameScene 中集成 Match3Engine
+- [ ] 步骤45：编写场景测试
 
 #### 等待用户验证
-- **验证命令**：`npm run dev`
-- **期望结果**：浏览器能访问 http://localhost:3000
-- **验证通过后**：开始步骤7-10
+- **验证命令**：`npm run test -- --run CommandHistory.test.ts SwapTileCommand.test.ts`
+- **期望结果**：所有测试通过
+- **验证通过后**：开始步骤39-45
 
 ---
 
-**最后更新**：2026-01-31 16:00
-**当前阶段**：第一阶段 ✅ 完成（等待用户验证）
-**总进度**：6/104 步骤（5.8%）
+**最后更新**：2026-01-31 17:08
+**当前阶段**：第九阶段 ✅ 完成（等待用户验证）
+**总进度**：38/104 步骤（36.5%）
