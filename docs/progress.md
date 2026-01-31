@@ -1368,15 +1368,97 @@
 }
 ```
 
+## 2026-01-31 - 第二十阶段：特效系统 ✅
+
+### 已完成步骤
+
+#### 步骤78：实现 EffectManager ✅
+- **状态**：已完成
+- **文件**：`src/core/managers/EffectManager.ts`
+- **设计模式**：单例模式（Singleton）
+- **功能**：
+  - `getInstance(scene?)` - 获取单例实例
+  - `setScene(scene)` - 设置/更新场景
+  - 粒子发射器池管理
+  - 连击数字文本池管理
+  - 特效启用/禁用控制
+
+#### 步骤79：实现消除特效 ✅
+- **状态**：已完成
+- **文件**：`src/core/managers/EffectManager.ts`
+- **功能**：
+  - `playEliminateEffect(position, color?)` - 消除粒子特效
+  - `playBatchEliminateEffect(positions)` - 批量消除特效
+  - 粒子爆炸效果（20个粒子，600ms生命周期）
+  - 支持自定义颜色
+
+#### 步骤80：实现连击特效 ✅
+- **状态**：已完成
+- **文件**：`src/core/managers/EffectManager.ts`
+- **功能**：
+  - `playComboEffect(combo)` - 连击特效
+  - `showComboText(combo)` - 连击数字飘字
+  - 不同连击数显示不同颜色（黄/橙/红/紫/青）
+  - `shakeScreen(combo)` - 屏幕震动（3连击以上）
+  - 特殊道具特效：`playSpecialEffect()` - 炸弹/闪电/彩虹
+
+#### 步骤81：编写 EffectManager 测试 ✅
+- **状态**：已完成
+- **文件**：`src/core/managers/EffectManager.test.ts`
+- **测试覆盖**：
+  - **单例模式测试**（3个测试）：实例创建、唯一性、reset
+  - **配置测试**（3个测试）：默认配置、更新配置
+  - **特效启用/禁用测试**（3个测试）：默认启用、禁用/启用
+  - **事件监听测试**（3个测试）：TILE_MATCHED、COMBO 事件
+  - **消除特效测试**（3个测试）：播放特效、批量特效、禁用检查
+  - **连击特效测试**（4个测试）：连击显示、屏幕震动、颜色变化
+  - **特殊特效测试**（4个测试）：炸弹、闪电、彩虹、禁用检查
+  - **场景管理测试**（1个测试）：设置场景
+  - **清除特效测试**（1个测试）：清除所有特效
+  - **边界情况测试**（3个测试）：无场景处理、部分配置更新
+- **测试结果**：28个测试全部通过 ✅
+
+### 第二十阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过（无错误）
+- **单元测试**：`npm run test -- --run EffectManager.test.ts` ✅ 28/28 通过
+- **创建的文件**：
+  - `src/core/managers/EffectManager.ts`（新建，约450行）
+  - `src/core/managers/EffectManager.test.ts`（新建，约350行）
+
+### EffectManager API 总结
+
+| 方法 | 功能 | 说明 |
+|------|------|------|
+| `playEliminateEffect(pos, color?)` | 消除特效 | 粒子爆炸效果 |
+| `playBatchEliminateEffect(positions)` | 批量消除 | 带延迟的连续特效 |
+| `playComboEffect(combo)` | 连击特效 | 飘字+震动 |
+| `playSpecialEffect(pos, type)` | 特殊特效 | bomb/lightning/rainbow |
+| `setEffectsEnabled(enabled)` | 启用/禁用 | 全局特效开关 |
+| `clearEffects()` | 清除特效 | 停止所有播放中的特效 |
+| `setConfig(config)` | 更新配置 | 粒子数量、时长等 |
+
+### 特效配置
+
+```typescript
+{
+  particleCount: 20,        // 粒子数量
+  particleLifespan: 600,    // 粒子生命周期（毫秒）
+  particleSpeed: 100,       // 粒子速度
+  comboFloatDuration: 1000, // 连击飘字时长（毫秒）
+  shakeIntensity: 0.01,     // 屏幕震动强度
+  shakeDuration: 200        // 屏幕震动时长（毫秒）
+}
+```
+
 ### 下一步计划
 
 #### 等待用户验证
-- **验证命令**：`npm run test -- --run GameScene.test.ts`
-- **期望结果**：20个测试全部通过
-- **验证通过后**：开始第二十阶段（步骤78-81：特效系统）
+- **验证命令**：`npm run test -- --run EffectManager.test.ts`
+- **期望结果**：28个测试全部通过
+- **验证通过后**：开始第二十一阶段（步骤82-84：星级评价系统）
 
 ---
 
-**最后更新**：2026-01-31 19:15
-**当前阶段**：第十九阶段 ✅ 完成（等待用户验证）
-**总进度**：70/104 步骤（67.3%）
+**最后更新**：2026-01-31 19:27
+**当前阶段**：第二十阶段 ✅ 完成（等待用户验证）
+**总进度**：74/104 步骤（71.2%）
