@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { Board } from './Board';
 import { Tile } from './Tile';
-import { TileType } from './types/tile';
+import { TileType, ObstacleType } from './types/tile';
 import { TileFactory } from './factories/TileFactory';
 
 describe('Board', () => {
@@ -295,6 +295,211 @@ describe('Board', () => {
       
       board.setTile(0, 0, new Tile('t1', 0, 0, TileType.RED, 'gem_red'));
       expect(board.getEmptyCount()).toBe(63);
+    });
+  });
+
+  describe('障碍物管理', () => {
+    it('应该能添加障碍物', () => {
+      const obstacle = board.addObstacle(3, 3, ObstacleType.ICE, 1);
+      
+      expect(obstacle).toBeDefined();
+      expect(obstacle.row).toBe(3);
+      expect(obstacle.col).toBe(3);
+      expect(obstacle.type).toBe(ObstacleType.ICE);
+      expect(obstacle.hp).toBe(1);
+      expect(obstacle.maxHp).toBe(1);
+      expect(obstacle.isDestroyed).toBe(false);
+    });
+
+    it('应该能获取障碍物', () => {
+      board.addObstacle(2, 2, ObstacleType.STONE, 2);
+      
+      const obstacle = board.getObstacle(2, 2);
+      
+      expect(obstacle).not.toBeNull();
+      expect(obstacle?.type).toBe(ObstacleType.STONE);
+      expect(obstacle?.hp).toBe(2);
+    });
+
+    it('应该能检查位置是否有障碍物', () => {
+      board.addObstacle(1, 1, ObstacleType.ICE, 1);
+      
+      expect(board.hasObstacle(1, 1)).toBe(true);
+      expect(board.hasObstacle(0, 0)).toBe(false);
+    });
+
+    it('不能在有障碍物的位置重复添加', () => {
+      board.addObstacle(3, 3, ObstacleType.ICE, 1);
+      
+      expect(() => {
+        board.addObstacle(3, 3, ObstacleType.STONE, 2);
+      }).toThrow();
+    });
+
+    it('冰层障碍物（HP=1）应该一次消除', () => {
+      board.addObstacle(2, 2, ObstacleType.ICE, 1);
+      
+      const result = board.damageObstacle(2, 2, 1);
+      
+      expect(result.destroyed).toBe(true);
+      expect(result.remainingHp).toBe(0);
+      expect(board.hasObstacle(2, 2)).toBe(false);
+    });
+
+    it('石块障碍物（HP=2）应该两次消除', () => {
+      board.addObstacle(2, 2, ObstacleType.STONE, 2);
+      
+      // 第一次伤害
+      const result1 = board.damageObstacle(2, 2, 1);
+      expect(result1.destroyed).toBe(false);
+      expect(result1.remainingHp).toBe(1);
+      expect(board.hasObstacle(2, 2)).toBe(true);
+      
+      // 第二次伤害
+      const result2 = board.damageObstacle(2, 2, 1);
+      expect(result2.destroyed).toBe(true);
+      expect(result2.remainingHp).toBe(0);
+      expect(board.hasObstacle(2, 2)).toBe(false);
+    });
+
+    it('铁链障碍物应该正常工作', () => {
+      board.addObstacle(4, 4, ObstacleType.CHAIN, 1);
+      
+      expect(board.hasObstacle(4, 4)).toBe(true);
+      
+      const result = board.damageObstacle(4, 4, 1);
+      expect(result.destroyed).toBe(true);
+    });
+
+    it('应该能获取所有障碍物', () => {
+      board.addObstacle(0, 0, ObstacleType.ICE, 1);
+      board.addObstacle(1, 1, ObstacleType.STONE, 2);
+      board.addObstacle(2, 2, ObstacleType.CHAIN, 1);
+      
+      const obstacles = board.getAllObstacles();
+      
+      expect(obstacles).toHaveLength(3);
+    });
+
+    it('应该能按类型获取障碍物', () => {
+      board.addObstacle(0, 0, ObstacleType.ICE, 1);
+      board.addObstacle(1, 1, ObstacleType.ICE, 1);
+      board.addObstacle(2, 2, ObstacleType.STONE, 2);
+      
+      const iceObstacles = board.getObstaclesByType(ObstacleType.ICE);
+      const stoneObstacles = board.getObstaclesByType(ObstacleType.STONE);
+      
+      expect(iceObstacles).toHaveLength(2);
+      expect(stoneObstacles).toHaveLength(1);
+    });
+
+    it('应该能移除障碍物', () => {
+      board.addObstacle(3, 3, ObstacleType.ICE, 1);
+      
+      const removed = board.removeObstacle(3, 3);
+      
+      expect(removed).not.toBeNull();
+      expect(board.hasObstacle(3, 3)).toBe(false);
+    });
+
+    it('应该能清除所有障碍物', () => {
+      board.addObstacle(0, 0, ObstacleType.ICE, 1);
+      board.addObstacle(1, 1, ObstacleType.STONE, 2);
+      board.addObstacle(2, 2, ObstacleType.CHAIN, 1);
+      
+      board.clearObstacles();
+      
+      expect(board.getObstacleCount()).toBe(0);
+      expect(board.hasActiveObstacles()).toBe(false);
+    });
+
+    it('应该能检查是否有存活的障碍物', () => {
+      board.addObstacle(0, 0, ObstacleType.ICE, 1);
+      
+      expect(board.hasActiveObstacles()).toBe(true);
+      
+      board.damageObstacle(0, 0, 1);
+      
+      expect(board.hasActiveObstacles()).toBe(false);
+    });
+
+    it('应该能获取障碍物数量', () => {
+      expect(board.getObstacleCount()).toBe(0);
+      
+      board.addObstacle(0, 0, ObstacleType.ICE, 1);
+      board.addObstacle(1, 1, ObstacleType.STONE, 2);
+      
+      expect(board.getObstacleCount()).toBe(2);
+    });
+
+    it('应该能批量添加障碍物', () => {
+      const configs = [
+        { row: 0, col: 0, type: ObstacleType.ICE, hp: 1 },
+        { row: 1, col: 1, type: ObstacleType.STONE, hp: 2 },
+        { row: 2, col: 2, type: ObstacleType.CHAIN, hp: 1 }
+      ];
+      
+      const obstacles = board.addObstaclesFromConfig(configs);
+      
+      expect(obstacles).toHaveLength(3);
+      expect(board.getObstacleCount()).toBe(3);
+    });
+
+    it('应该能检查位置是否可以放置棋子', () => {
+      board.addObstacle(3, 3, ObstacleType.ICE, 1);
+      
+      expect(board.canPlaceTile(3, 3)).toBe(false);
+      expect(board.canPlaceTile(0, 0)).toBe(true);
+    });
+
+    it('应该能获取障碍物破坏进度', () => {
+      board.addObstacle(2, 2, ObstacleType.STONE, 2);
+      
+      // 初始状态
+      let progress = board.getObstacleDamageProgress(2, 2);
+      expect(progress).toBe(0);
+      
+      // 造成1点伤害
+      board.damageObstacle(2, 2, 1);
+      progress = board.getObstacleDamageProgress(2, 2);
+      expect(progress).toBe(50);
+      
+      // 完全破坏
+      board.damageObstacle(2, 2, 1);
+      progress = board.getObstacleDamageProgress(2, 2);
+      expect(progress).toBeNull(); // 障碍物已移除
+    });
+
+    it('无效位置应该返回null', () => {
+      const obstacle = board.getObstacle(-1, -1);
+      expect(obstacle).toBeNull();
+    });
+
+    it('对不存在的障碍物造成伤害应该安全处理', () => {
+      const result = board.damageObstacle(5, 5, 1);
+      
+      expect(result.obstacle).toBeNull();
+      expect(result.destroyed).toBe(false);
+      expect(result.remainingHp).toBe(0);
+    });
+
+    it('障碍物应该阻止棋子放置', () => {
+      board.addObstacle(3, 3, ObstacleType.ICE, 1);
+      
+      // 障碍物位置应该已经有Tile（障碍物Tile）
+      expect(board.getTile(3, 3)).not.toBeNull();
+      expect(board.getTile(3, 3)?.isObstacle).toBe(true);
+    });
+
+    it('障碍物被破坏后应该可以放置棋子', () => {
+      board.addObstacle(3, 3, ObstacleType.ICE, 1);
+      
+      // 破坏障碍物
+      board.damageObstacle(3, 3, 1);
+      
+      // 现在应该可以放置棋子
+      expect(board.canPlaceTile(3, 3)).toBe(true);
+      expect(board.getTile(3, 3)).toBeNull();
     });
   });
 });

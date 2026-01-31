@@ -3,7 +3,20 @@
 
 import { Tile } from './Tile';
 import { TileFactory } from './factories/TileFactory';
-import type { TileType, BoardSize, Position } from './types/tile';
+import type { TileType, BoardSize, Position, ObstacleType } from './types/tile';
+
+/**
+ * 障碍物接口
+ */
+export interface Obstacle {
+  id: string;
+  type: ObstacleType;
+  row: number;
+  col: number;
+  hp: number;           // 当前HP
+  maxHp: number;        // 最大HP
+  isDestroyed: boolean;
+}
 
 /**
  * Board 类
@@ -19,6 +32,9 @@ export class Board {
   // 棋子工厂
   private tileFactory: TileFactory;
 
+  // 障碍物管理
+  private obstacles: Map<string, Obstacle>;  // key: "row,col"
+
   /**
    * 构造函数
    * @param rows - 行数（默认8）
@@ -28,6 +44,7 @@ export class Board {
     this.size = { rows, cols };
     this.grid = [];
     this.tileFactory = TileFactory.getInstance();
+    this.obstacles = new Map();
     this.initializeGrid();
   }
 
@@ -324,5 +341,225 @@ export class Board {
    */
   public isEmpty(): boolean {
     return this.getAllTiles().length === 0;
+  }
+
+  // ==================== 障碍物管理方法 ====================
+
+  /**
+   * 添加障碍物
+   * @param row 行位置
+   * @param col 列位置
+   * @param type 障碍物类型
+   * @param hp 初始HP
+   * @returns 创建的障碍物对象
+   */
+  public addObstacle(row: number, col: number, type: ObstacleType, hp: number): Obstacle {
+    if (!this.isValidPosition(row, col)) {
+      throw new Error(`Invalid position: (${row}, ${col})`);
+    }
+
+    const key = `${row},${col}`;
+    
+    // 检查该位置是否已有障碍物
+    if (this.obstacles.has(key)) {
+      throw new Error(`Obstacle already exists at position (${row}, ${col})`);
+    }
+
+    const obstacle: Obstacle = {
+      id: `obstacle_${row}_${col}_${Date.now()}`,
+      type,
+      row,
+      col,
+      hp,
+      maxHp: hp,
+      isDestroyed: false
+    };
+
+    this.obstacles.set(key, obstacle);
+
+    // 在该位置创建一个障碍物Tile（用于渲染）
+    const textureKey = `obstacle_${type.toLowerCase()}`;
+    const obstacleTile = this.tileFactory.createObstacle(row, col, type, textureKey);
+    this.grid[row][col] = obstacleTile;
+
+    return obstacle;
+  }
+
+  /**
+   * 获取指定位置的障碍物
+   * @param row 行位置
+   * @param col 列位置
+   * @returns 障碍物对象或null
+   */
+  public getObstacle(row: number, col: number): Obstacle | null {
+    if (!this.isValidPosition(row, col)) {
+      return null;
+    }
+
+    const key = `${row},${col}`;
+    return this.obstacles.get(key) || null;
+  }
+
+  /**
+   * 检查指定位置是否有障碍物
+   * @param row 行位置
+   * @param col 列位置
+   * @returns 是否有障碍物
+   */
+  public hasObstacle(row: number, col: number): boolean {
+    return this.getObstacle(row, col) !== null;
+  }
+
+  /**
+   * 获取所有障碍物
+   * @returns 障碍物数组
+   */
+  public getAllObstacles(): Obstacle[] {
+    return Array.from(this.obstacles.values());
+  }
+
+  /**
+   * 对障碍物造成伤害（减少HP）
+   * @param row 行位置
+   * @param col 列位置
+   * @param damage 伤害值（默认1）
+   * @returns 伤害后的障碍物状态：{ obstacle, destroyed, remainingHp }
+   */
+  public damageObstacle(
+    row: number, 
+    col: number, 
+    damage: number = 1
+  ): { obstacle: Obstacle | null; destroyed: boolean; remainingHp: number } {
+    const obstacle = this.getObstacle(row, col);
+    
+    if (!obstacle || obstacle.isDestroyed) {
+      return { obstacle: null, destroyed: false, remainingHp: 0 };
+    }
+
+    obstacle.hp -= damage;
+    
+    if (obstacle.hp <= 0) {
+      obstacle.hp = 0;
+      obstacle.isDestroyed = true;
+      this.removeObstacle(row, col);
+      return { obstacle, destroyed: true, remainingHp: 0 };
+    }
+
+    return { obstacle, destroyed: false, remainingHp: obstacle.hp };
+  }
+
+  /**
+   * 移除障碍物
+   * @param row 行位置
+   * @param col 列位置
+   * @returns 被移除的障碍物或null
+   */
+  public removeObstacle(row: number, col: number): Obstacle | null {
+    if (!this.isValidPosition(row, col)) {
+      return null;
+    }
+
+    const key = `${row},${col}`;
+    const obstacle = this.obstacles.get(key);
+    
+    if (obstacle) {
+      this.obstacles.delete(key);
+      // 同时移除对应的Tile
+      if (this.grid[row][col]?.isObstacle) {
+        this.grid[row][col] = null;
+      }
+      return obstacle;
+    }
+
+    return null;
+  }
+
+  /**
+   * 清除所有障碍物
+   */
+  public clearObstacles(): void {
+    // 移除所有障碍物Tile
+    for (const obstacle of this.obstacles.values()) {
+      if (this.grid[obstacle.row][obstacle.col]?.isObstacle) {
+        this.grid[obstacle.row][obstacle.col] = null;
+      }
+    }
+    this.obstacles.clear();
+  }
+
+  /**
+   * 获取指定类型的所有障碍物
+   * @param type 障碍物类型
+   * @returns 障碍物数组
+   */
+  public getObstaclesByType(type: ObstacleType): Obstacle[] {
+    return this.getAllObstacles().filter(obs => obs.type === type);
+  }
+
+  /**
+   * 检查是否还有未清除的障碍物
+   * @returns 是否有存活的障碍物
+   */
+  public hasActiveObstacles(): boolean {
+    for (const obstacle of this.obstacles.values()) {
+      if (!obstacle.isDestroyed) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * 获取障碍物数量
+   * @returns 障碍物总数
+   */
+  public getObstacleCount(): number {
+    return this.obstacles.size;
+  }
+
+  /**
+   * 批量添加障碍物（从配置）
+   * @param configs 障碍物配置数组
+   * @returns 创建的障碍物数组
+   */
+  public addObstaclesFromConfig(
+    configs: Array<{ row: number; col: number; type: ObstacleType; hp: number }>
+  ): Obstacle[] {
+    const created: Obstacle[] = [];
+    
+    for (const config of configs) {
+      try {
+        const obstacle = this.addObstacle(config.row, config.col, config.type, config.hp);
+        created.push(obstacle);
+      } catch (error) {
+        console.warn(`Failed to add obstacle at (${config.row}, ${config.col}):`, error);
+      }
+    }
+
+    return created;
+  }
+
+  /**
+   * 检查指定位置是否可以放置棋子（无障碍物）
+   * @param row 行位置
+   * @param col 列位置
+   * @returns 是否可以放置
+   */
+  public canPlaceTile(row: number, col: number): boolean {
+    return this.isValidPosition(row, col) && !this.hasObstacle(row, col);
+  }
+
+  /**
+   * 获取指定障碍物的破坏进度（百分比）
+   * @param row 行位置
+   * @param col 列位置
+   * @returns 破坏进度（0-100），如果没有障碍物返回null
+   */
+  public getObstacleDamageProgress(row: number, col: number): number | null {
+    const obstacle = this.getObstacle(row, col);
+    if (!obstacle) return null;
+    
+    const damagePercent = ((obstacle.maxHp - obstacle.hp) / obstacle.maxHp) * 100;
+    return Math.round(damagePercent);
   }
 }
