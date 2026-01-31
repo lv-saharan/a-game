@@ -39,6 +39,11 @@ export enum GameEvents {
   // 障碍物事件
   OBSTACLE_DAMAGED = 'obstacle_damaged', // 障碍物受损
   OBSTACLE_DESTROYED = 'obstacle_destroyed', // 障碍物被摧毁
+  OBSTACLE_CLEARED = 'obstacle_cleared',   // 障碍物被清除（成就统计用）
+  
+  // 成就事件
+  ACHIEVEMENT_UNLOCKED = 'achievement_unlocked', // 成就解锁
+  ACHIEVEMENT_PROGRESS = 'achievement_progress',   // 成就进度更新
   
   // 输入事件
   INPUT_ENABLED = 'input_enabled',       // 输入启用
