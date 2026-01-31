@@ -1,7 +1,7 @@
 // AudioManager 单元测试（简化版）
 // 注意：由于 Phaser 依赖浏览器环境，这些测试仅验证基础逻辑
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 
 describe('AudioManager', () => {
   // 模拟 AudioManager 的基础功能
