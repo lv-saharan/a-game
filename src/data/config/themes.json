@@ -1,0 +1,116 @@
+{
+  "classic": {
+    "id": "classic",
+    "name": "经典",
+    "nameEn": "Classic",
+    "description": "默认主题，经典宝石风格",
+    "backgroundColor": "#2d2d2d",
+    "gemColors": {
+      "red": "#ff0000",
+      "blue": "#0000ff",
+      "green": "#00ff00",
+      "yellow": "#ffff00",
+      "purple": "#ff00ff",
+      "orange": "#ffa500"
+    },
+    "unlockRequirement": {
+      "type": "default",
+      "stars": 0
+    }
+  },
+  "forest": {
+    "id": "forest",
+    "name": "森林",
+    "nameEn": "Forest",
+    "description": "100星解锁，森林自然风格",
+    "backgroundColor": "#1a472a",
+    "gemColors": {
+      "red": "#ff6b6b",
+      "blue": "#4ecdc4",
+      "green": "#95e1d3",
+      "yellow": "#f7dc6f",
+      "purple": "#bb8fce",
+      "orange": "#f8c471"
+    },
+    "unlockRequirement": {
+      "type": "stars",
+      "stars": 100
+    }
+  },
+  "ocean": {
+    "id": "ocean",
+    "name": "海洋",
+    "nameEn": "Ocean",
+    "description": "300星解锁，深海蓝色风格",
+    "backgroundColor": "#0a1628",
+    "gemColors": {
+      "red": "#ff7f7f",
+      "blue": "#0077be",
+      "green": "#20b2aa",
+      "yellow": "#ffd700",
+      "purple": "#9370db",
+      "orange": "#ff8c00"
+    },
+    "unlockRequirement": {
+      "type": "stars",
+      "stars": 300
+    }
+  },
+  "space": {
+    "id": "space",
+    "name": "太空",
+    "nameEn": "Space",
+    "description": "500星解锁，宇宙星空风格",
+    "backgroundColor": "#0d0d1a",
+    "gemColors": {
+      "red": "#ff3366",
+      "blue": "#3366ff",
+      "green": "#33ff66",
+      "yellow": "#ffff33",
+      "purple": "#cc33ff",
+      "orange": "#ff6633"
+    },
+    "unlockRequirement": {
+      "type": "stars",
+      "stars": 500
+    }
+  },
+  "halloween": {
+    "id": "halloween",
+    "name": "万圣节",
+    "nameEn": "Halloween",
+    "description": "节日限定主题，南瓜橙色风格",
+    "backgroundColor": "#2d1b0e",
+    "gemColors": {
+      "red": "#8b0000",
+      "blue": "#4a0080",
+      "green": "#006400",
+      "yellow": "#ff8c00",
+      "purple": "#800080",
+      "orange": "#ff4500"
+    },
+    "unlockRequirement": {
+      "type": "event",
+      "event": "halloween"
+    }
+  },
+  "spring": {
+    "id": "spring",
+    "name": "春节",
+    "nameEn": "Spring Festival",
+    "description": "节日限定主题，喜庆红色风格",
+    "backgroundColor": "#8b0000",
+    "gemColors": {
+      "red": "#dc143c",
+      "blue": "#4169e1",
+      "green": "#32cd32",
+      "yellow": "#ffd700",
+      "purple": "#da70d6",
+      "orange": "#ff8c00"
+    },
+    "unlockRequirement": {
+      "type": "event",
+      "event": "spring_festival"
+    }
+  }
+}
