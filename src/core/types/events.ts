@@ -47,6 +47,9 @@ export enum GameEvents {
   // 状态机事件
   STATE_CHANGED = 'state_changed',       // 游戏状态改变
   
+  // 设置事件
+  SETTINGS_CHANGED = 'settings_changed', // 设置变更
+   
   // 存储事件
   GAME_SAVED = 'game_saved',             // 游戏已保存
   GAME_LOADED = 'game_loaded',           // 游戏已加载

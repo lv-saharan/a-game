@@ -706,20 +706,101 @@
   - `src/data/SaveSystem.test.ts`（新建）
   - `vitest.config.ts`（新建，配置 jsdom 环境）
 
+## 2026-01-31 - 第十二阶段：Zustand 状态管理 ✅
+
+### 已完成步骤
+
+#### 步骤49：创建 saveStore ✅
+- **状态**：已完成
+- **文件**：`src/ui/stores/saveStore.ts`
+- **技术栈**：Zustand + persist 中间件
+- **功能**：
+  - 玩家信息管理（名称、当前关卡、总星数、金币、游戏时长）
+  - 关卡进度管理（解锁关卡、记录完成、获取星级/分数）
+  - 成就系统管理（更新进度、解锁成就、查询状态）
+  - 道具库存管理（添加、移除、使用道具）
+  - 每日签到管理（领取奖励、更新登录日期）
+  - 统计数据管理（记录消除、更新连击、关卡统计）
+  - 与 SaveSystem 双向同步
+  - EventManager 事件监听集成
+- **工具函数**：
+  - `getNextUnlockedLevel` - 获取下一解锁关卡
+  - `calculateAverageStars` - 计算平均星级
+  - `initSaveStoreEventListeners` - 初始化事件监听
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤50：创建 settingsStore ✅
+- **状态**：已完成
+- **文件**：`src/ui/stores/settingsStore.ts`
+- **技术栈**：Zustand + persist 中间件
+- **功能**：
+  - 音效/音乐/特效/震动开关控制
+  - 语言设置（简体中文、English、日本語）
+  - 主题设置（经典、森林、海洋、太空、节日主题）
+  - 提示显示开关
+  - 音量控制（主音量、BGM、SFX，范围 0-100）
+  - 批量更新和重置功能
+  - 主题解锁检查（基于累计星数）
+  - 便捷切换方法（toggle 系列）
+- **常量定义**：
+  - `AVAILABLE_LANGUAGES` - 可用语言列表
+  - `AVAILABLE_THEMES` - 可用主题列表（含解锁条件）
+- **工具函数**：
+  - `getLanguageName` - 获取语言名称
+  - `getThemeName` - 获取主题名称
+  - `getThemeUnlockRequirement` - 获取主题解锁需求
+- **验证**：TypeScript 类型检查通过
+
+#### 步骤51：编写 Zustand store 测试 ✅
+- **状态**：已完成
+- **文件**：`src/ui/stores/stores.test.ts`
+- **测试覆盖**：
+  - **SaveStore 测试**（32个测试）：
+    - 初始状态测试
+    - 玩家信息操作（设置名称、关卡、金币、时长）
+    - 关卡管理（解锁、记录完成、星级/分数）
+    - 道具库存（添加、移除、使用）
+    - 每日签到（领取奖励、状态检查）
+    - 统计数据（记录消除、更新连击）
+    - 工具函数测试
+    - 事件监听集成测试
+  - **SettingsStore 测试**（25个测试）：
+    - 初始状态测试
+    - 各项设置切换（音效、音乐、语言、主题）
+    - 批量更新和重置
+    - 便捷切换方法
+    - 音量控制（范围限制）
+    - 主题解锁检查
+    - 工具函数测试
+    - 常量定义测试
+- **测试结果**：57个测试全部通过 ✅
+
+### 第十二阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过
+- **单元测试**：`npm run test -- --run stores.test.ts` ✅ 57/57 通过
+- **创建的文件**：
+  - `src/ui/stores/saveStore.ts`（新建，450行）
+  - `src/ui/stores/settingsStore.ts`（新建，380行）
+  - `src/ui/stores/stores.test.ts`（新建，500行）
+- **修改的文件**：
+  - `src/core/types/events.ts` - 添加 `SETTINGS_CHANGED` 事件
+
 ### 下一步计划
 
-#### 第十二阶段：Zustand 状态管理（步骤49-51）
-- [ ] 步骤49：创建 saveStore
-- [ ] 步骤50：创建 settingsStore
-- [ ] 步骤51：编写 Zustand store 测试
+#### 第十三阶段：React UI 组件（步骤52-56）
+- [ ] 步骤52：创建 LevelSelect 组件
+- [ ] 步骤53：创建 ScoreBoard 组件
+- [ ] 步骤54：创建 Settings 组件
+- [ ] 步骤55：创建 Achievements 组件
+- [ ] 步骤56：编写 UI 组件测试
 
 #### 等待用户验证
-- **验证命令**：`npm run test -- --run SaveSystem.test.ts`
+- **验证命令**：`npm run test -- --run stores.test.ts`
 - **期望结果**：所有测试通过
-- **验证通过后**：开始步骤49-51
+- **验证通过后**：开始步骤52-56
 
 ---
 
-**最后更新**：2026-01-31 17:22
-**当前阶段**：第十一阶段 ✅ 完成（等待用户验证）
-**总进度**：41/104 步骤（39.4%）
+**最后更新**：2026-01-31 17:31
+**当前阶段**：第十二阶段 ✅ 完成（等待用户验证）
+**总进度**：44/104 步骤（42.3%）
