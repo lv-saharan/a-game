@@ -1,0 +1,588 @@
+// GameScene - 游戏主场景
+// 负责渲染棋盘、处理输入、播放动画
+// 步骤74-76: 实现交换、消除、下落动画
+
+import Phaser from 'phaser';
+import { GameManager } from '../core/GameManager';
+import { EventManager } from '../core/utils/EventManager';
+import { TilePool } from '../core/utils/TilePool';
+import { GameEvents } from '../core/types/events';
+import type { Tile } from '../core/types/tile';
+import type { Position } from '../core/types/tile';
+
+/**
+ * 动画配置
+ */
+export interface AnimationConfig {
+  swapDuration: number;      // 交换动画时长（毫秒）
+  eliminateDuration: number; // 消除动画时长（毫秒）
+  fallDuration: number;      // 下落动画时长（毫秒）
+  fallGravity: number;       // 下落重力加速度
+}
+
+/**
+ * 棋盘渲染配置
+ */
+export interface BoardRenderConfig {
+  tileSize: number;          // 棋子大小（像素）
+  tileSpacing: number;       // 棋子间距（像素）
+  boardOffsetX: number;      // 棋盘X偏移
+  boardOffsetY: number;      // 棋盘Y偏移
+}
+
+/**
+ * GameScene 类
+ * Phaser 游戏场景，负责视觉呈现和动画
+ */
+export class GameScene extends Phaser.Scene {
+  // 游戏管理器
+  private gameManager!: GameManager;
+  private eventManager!: EventManager;
+
+  // 对象池
+  private tilePool!: TilePool;
+
+  // 动画配置
+  private animConfig: AnimationConfig;
+  private renderConfig: BoardRenderConfig;
+
+  // 棋子精灵映射（key: "row,col" -> Sprite）
+  private tileSprites: Map<string, Phaser.GameObjects.Sprite>;
+
+  // 选中的棋子
+  private selectedTile: Position | null = null;
+
+  // 动画进行中标志
+  private isAnimating: boolean = false;
+
+  constructor() {
+    super({ key: 'GameScene' });
+
+    // 初始化配置
+    this.animConfig = {
+      swapDuration: 300,
+      eliminateDuration: 400,
+      fallDuration: 500,
+      fallGravity: 2000,
+    };
+
+    this.renderConfig = {
+      tileSize: 64,
+      tileSpacing: 4,
+      boardOffsetX: 100,
+      boardOffsetY: 100,
+    };
+
+    this.tileSprites = new Map();
+    this.selectedTile = null;
+  }
+
+  /**
+   * 预加载资源
+   */
+  preload(): void {
+    // 加载棋子纹理（宝石图片）
+    this.load.image('gem_red', 'assets/gems/gem_red.png');
+    this.load.image('gem_blue', 'assets/gems/gem_blue.png');
+    this.load.image('gem_green', 'assets/gems/gem_green.png');
+    this.load.image('gem_yellow', 'assets/gems/gem_yellow.png');
+    this.load.image('gem_purple', 'assets/gems/gem_purple.png');
+    this.load.image('gem_orange', 'assets/gems/gem_orange.png');
+
+    // 加载特殊棋子纹理
+    this.load.image('special_bomb', 'assets/gems/special_bomb.png');
+    this.load.image('special_lightning', 'assets/gems/special_lightning.png');
+    this.load.image('special_rainbow', 'assets/gems/special_rainbow.png');
+
+    // 加载障碍物纹理
+    this.load.image('obstacle_ice', 'assets/obstacles/ice.png');
+    this.load.image('obstacle_stone', 'assets/obstacles/stone.png');
+    this.load.image('obstacle_chain', 'assets/obstacles/chain.png');
+  }
+
+  /**
+   * 创建场景
+   */
+  create(): void {
+    // 初始化游戏管理器
+    this.gameManager = GameManager.getInstance(this);
+    this.eventManager = EventManager.getInstance();
+
+    // 初始化对象池
+    this.tilePool = new TilePool(this, { initialSize: 64 });
+
+    // 注册事件监听器
+    this.registerEventListeners();
+
+    // 设置输入处理
+    this.setupInput();
+
+    // 初始化棋盘渲染
+    this.initializeBoard();
+
+    console.log('[GameScene] Scene created');
+  }
+
+  /**
+   * 每帧更新
+   */
+  update(_time: number, delta: number): void {
+    // 更新游戏管理器的状态机
+    const stateMachine = this.gameManager.getStateMachine();
+    if (stateMachine) {
+      stateMachine.update(delta);
+    }
+  }
+
+  /**
+   * 注册事件监听器
+   */
+  private registerEventListeners(): void {
+    // 监听棋子交换事件
+    this.eventManager.on(GameEvents.TILE_SWAPPED, (data: { tile1: Position; tile2: Position; isValid: boolean }) => {
+      this.animateSwap(data.tile1, data.tile2, data.isValid);
+    });
+
+    // 监听棋子匹配事件
+    this.eventManager.on(GameEvents.TILE_MATCHED, (data: { tiles: Position[] }) => {
+      this.animateElimination(data.tiles);
+    });
+
+    // 监听重力下落事件
+    this.eventManager.on(GameEvents.TILE_FALLING, (data: { movements: Array<{ from: Position; to: Position; tile: Tile }> }) => {
+      this.animateFalling(data.movements);
+    });
+
+    // 监听新棋子生成事件
+    this.eventManager.on(GameEvents.TILE_CREATED, (data: { tiles: Array<{ position: Position; tile: Tile }> }) => {
+      this.createNewTiles(data.tiles);
+    });
+  }
+
+  /**
+   * 设置输入处理
+   */
+  private setupInput(): void {
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.isAnimating) return;
+
+      const position = this.screenToBoard(pointer.x, pointer.y);
+      if (position) {
+        this.handleTileClick(position);
+      }
+    });
+  }
+
+  /**
+   * 处理棋子点击
+   */
+  private handleTileClick(position: Position): void {
+    const board = this.gameManager.getBoard();
+    if (!board) return;
+
+    const tile = board.getTile(position.row, position.col);
+    if (!tile) return;
+
+    // 如果没有选中棋子，选中当前棋子
+    if (!this.selectedTile) {
+      this.selectedTile = position;
+      this.highlightTile(position, true);
+      return;
+    }
+
+    // 如果点击的是已选中的棋子，取消选中
+    if (this.selectedTile.row === position.row && this.selectedTile.col === position.col) {
+      this.highlightTile(position, false);
+      this.selectedTile = null;
+      return;
+    }
+
+    // 检查是否相邻
+    if (this.isAdjacent(this.selectedTile, position)) {
+      // 交换棋子
+      const from = this.selectedTile;
+      const to = position;
+
+      // 取消高亮
+      this.highlightTile(from, false);
+      this.selectedTile = null;
+
+      // 执行交换（通过事件通知 GameManager）
+      this.eventManager.emit(GameEvents.TILE_SWAPPED, {
+        tile1: from,
+        tile2: to,
+        isValid: true,
+      });
+    } else {
+      // 不相邻，切换到新选中的棋子
+      this.highlightTile(this.selectedTile, false);
+      this.selectedTile = position;
+      this.highlightTile(position, true);
+    }
+  }
+
+  /**
+   * 检查两个位置是否相邻
+   */
+  private isAdjacent(pos1: Position, pos2: Position): boolean {
+    const rowDiff = Math.abs(pos1.row - pos2.row);
+    const colDiff = Math.abs(pos1.col - pos2.col);
+    return (rowDiff === 1 && colDiff === 0) || (rowDiff === 0 && colDiff === 1);
+  }
+
+  /**
+   * 高亮/取消高亮棋子
+   */
+  private highlightTile(position: Position, highlight: boolean): void {
+    const key = `${position.row},${position.col}`;
+    const sprite = this.tileSprites.get(key);
+    if (sprite) {
+      if (highlight) {
+        sprite.setTint(0xffff00); // 黄色高亮
+      } else {
+        sprite.clearTint();
+      }
+    }
+  }
+
+  /**
+   * 屏幕坐标转棋盘坐标
+   */
+  private screenToBoard(screenX: number, screenY: number): Position | null {
+    const x = screenX - this.renderConfig.boardOffsetX;
+    const y = screenY - this.renderConfig.boardOffsetY;
+
+    const totalSize = this.renderConfig.tileSize + this.renderConfig.tileSpacing;
+
+    const col = Math.floor(x / totalSize);
+    const row = Math.floor(y / totalSize);
+
+    const board = this.gameManager.getBoard();
+    if (!board) return null;
+
+    const boardSize = board.getSize();
+    if (row >= 0 && row < boardSize.rows && col >= 0 && col < boardSize.cols) {
+      return { row, col };
+    }
+
+    return null;
+  }
+
+  /**
+   * 棋盘坐标转屏幕坐标
+   */
+  private boardToScreen(row: number, col: number): { x: number; y: number } {
+    const totalSize = this.renderConfig.tileSize + this.renderConfig.tileSpacing;
+    return {
+      x: this.renderConfig.boardOffsetX + col * totalSize + this.renderConfig.tileSize / 2,
+      y: this.renderConfig.boardOffsetY + row * totalSize + this.renderConfig.tileSize / 2,
+    };
+  }
+
+  // ==================== 步骤74: 交换动画 ====================
+
+  /**
+   * 播放交换动画
+   * @param pos1 - 第一个棋子位置
+   * @param pos2 - 第二个棋子位置
+   * @param isValid - 交换是否有效（会形成匹配）
+   */
+  private animateSwap(pos1: Position, pos2: Position, isValid: boolean): void {
+    this.isAnimating = true;
+
+    const key1 = `${pos1.row},${pos1.col}`;
+    const key2 = `${pos2.row},${pos2.col}`;
+    const sprite1 = this.tileSprites.get(key1);
+    const sprite2 = this.tileSprites.get(key2);
+
+    if (!sprite1 || !sprite2) {
+      this.isAnimating = false;
+      this.eventManager.emit(GameEvents.SWAP_COMPLETE, { success: false });
+      return;
+    }
+
+    const screen1 = this.boardToScreen(pos1.row, pos1.col);
+    const screen2 = this.boardToScreen(pos2.row, pos2.col);
+
+    // 创建交换动画
+    const tween1 = this.tweens.add({
+      targets: sprite1,
+      x: screen2.x,
+      y: screen2.y,
+      duration: this.animConfig.swapDuration,
+      ease: 'Power2',
+    });
+
+    this.tweens.add({
+      targets: sprite2,
+      x: screen1.x,
+      y: screen1.y,
+      duration: this.animConfig.swapDuration,
+      ease: 'Power2',
+    });
+
+    // 动画完成后处理
+    tween1.on('complete', () => {
+      if (!isValid) {
+        // 交换无效，交换回来
+        this.animateSwapBack(sprite1, sprite2, screen1, screen2);
+      } else {
+        // 交换有效，更新精灵映射
+        this.tileSprites.set(key1, sprite2);
+        this.tileSprites.set(key2, sprite1);
+        this.isAnimating = false;
+        this.eventManager.emit(GameEvents.SWAP_COMPLETE, { success: true });
+      }
+    });
+  }
+
+  /**
+   * 交换回来（无效交换时）
+   */
+  private animateSwapBack(
+    sprite1: Phaser.GameObjects.Sprite,
+    sprite2: Phaser.GameObjects.Sprite,
+    pos1: { x: number; y: number },
+    pos2: { x: number; y: number }
+  ): void {
+    this.tweens.add({
+      targets: sprite1,
+      x: pos1.x,
+      y: pos1.y,
+      duration: this.animConfig.swapDuration,
+      ease: 'Power2',
+    });
+
+    this.tweens.add({
+      targets: sprite2,
+      x: pos2.x,
+      y: pos2.y,
+      duration: this.animConfig.swapDuration,
+      ease: 'Power2',
+      onComplete: () => {
+        this.isAnimating = false;
+        this.eventManager.emit(GameEvents.SWAP_COMPLETE, { success: false });
+      },
+    });
+  }
+
+  // ==================== 步骤75: 消除动画 ====================
+
+  /**
+   * 播放消除动画
+   * @param positions - 要消除的棋子位置数组
+   */
+  private animateElimination(positions: Position[]): void {
+    this.isAnimating = true;
+
+    let completedCount = 0;
+    const totalCount = positions.length;
+
+    for (const position of positions) {
+      const key = `${position.row},${position.col}`;
+      const sprite = this.tileSprites.get(key);
+
+      if (sprite) {
+        // 缩小并淡出动画
+        this.tweens.add({
+          targets: sprite,
+          scale: 0,
+          alpha: 0,
+          duration: this.animConfig.eliminateDuration,
+          ease: 'Back.easeIn',
+          onComplete: () => {
+            // 释放精灵回对象池
+            this.tilePool.release(sprite);
+            this.tileSprites.delete(key);
+
+            completedCount++;
+            if (completedCount === totalCount) {
+              this.isAnimating = false;
+              this.eventManager.emit(GameEvents.ELIMINATE_COMPLETE, { positions });
+            }
+          },
+        });
+      } else {
+        completedCount++;
+        if (completedCount === totalCount) {
+          this.isAnimating = false;
+          this.eventManager.emit(GameEvents.ELIMINATE_COMPLETE, { positions });
+        }
+      }
+    }
+  }
+
+  // ==================== 步骤76: 下落动画 ====================
+
+  /**
+   * 播放下落动画
+   * @param movements - 棋子移动数组
+   */
+  private animateFalling(movements: Array<{ from: Position; to: Position; tile: Tile }>): void {
+    this.isAnimating = true;
+
+    let completedCount = 0;
+    const totalCount = movements.length;
+
+    for (const movement of movements) {
+      const fromKey = `${movement.from.row},${movement.from.col}`;
+      const toKey = `${movement.to.row},${movement.to.col}`;
+      const sprite = this.tileSprites.get(fromKey);
+
+      if (sprite) {
+        const targetPos = this.boardToScreen(movement.to.row, movement.to.col);
+
+        // 计算下落距离，用于动态调整时长
+        const distance = Math.abs(movement.to.row - movement.from.row);
+        const duration = Math.min(
+          this.animConfig.fallDuration,
+          200 + distance * 100
+        );
+
+        // 下落动画（带重力效果）
+        this.tweens.add({
+          targets: sprite,
+          x: targetPos.x,
+          y: targetPos.y,
+          duration: duration,
+          ease: 'Bounce.easeOut',
+          onComplete: () => {
+            // 更新精灵映射
+            this.tileSprites.delete(fromKey);
+            this.tileSprites.set(toKey, sprite);
+
+            completedCount++;
+            if (completedCount === totalCount) {
+              this.isAnimating = false;
+              this.eventManager.emit(GameEvents.FALL_COMPLETE, { movements });
+            }
+          },
+        });
+      } else {
+        completedCount++;
+        if (completedCount === totalCount) {
+          this.isAnimating = false;
+          this.eventManager.emit(GameEvents.FALL_COMPLETE, { movements });
+        }
+      }
+    }
+
+    // 如果没有移动的棋子，直接触发完成事件
+    if (totalCount === 0) {
+      this.isAnimating = false;
+      this.eventManager.emit(GameEvents.FALL_COMPLETE, { movements });
+    }
+  }
+
+  /**
+   * 创建新棋子（填充空位）
+   */
+  private createNewTiles(tiles: Array<{ position: Position; tile: Tile }>): void {
+    for (const { position, tile } of tiles) {
+      const screenPos = this.boardToScreen(position.row, position.col);
+      const textureKey = this.getTextureKey(tile);
+
+      // 从对象池获取精灵
+      const sprite = this.tilePool.get(textureKey);
+      if (sprite) {
+        sprite.setPosition(screenPos.x, screenPos.y - 200); // 从上方开始
+        sprite.setScale(1);
+        sprite.setAlpha(1);
+        sprite.clearTint();
+
+        // 下落进入棋盘动画
+        this.tweens.add({
+          targets: sprite,
+          y: screenPos.y,
+          duration: this.animConfig.fallDuration,
+          ease: 'Bounce.easeOut',
+        });
+
+        const key = `${position.row},${position.col}`;
+        this.tileSprites.set(key, sprite);
+      }
+    }
+  }
+
+  /**
+   * 获取棋子纹理键名
+   */
+  private getTextureKey(tile: Tile): string {
+    if (tile.isSpecial) {
+      return `special_${tile.specialType}`;
+    }
+    return `gem_${tile.type}`;
+  }
+
+  /**
+   * 初始化棋盘渲染
+   */
+  private initializeBoard(): void {
+    const board = this.gameManager.getBoard();
+    if (!board) return;
+
+    // 清空现有精灵
+    for (const sprite of this.tileSprites.values()) {
+      this.tilePool.release(sprite);
+    }
+    this.tileSprites.clear();
+
+    // 渲染所有棋子
+    const boardSize = board.getSize();
+    for (let row = 0; row < boardSize.rows; row++) {
+      for (let col = 0; col < boardSize.cols; col++) {
+        const tile = board.getTile(row, col);
+        if (tile) {
+          const screenPos = this.boardToScreen(row, col);
+          const textureKey = this.getTextureKey(tile);
+
+          const sprite = this.tilePool.get(textureKey);
+          if (sprite) {
+            sprite.setPosition(screenPos.x, screenPos.y);
+            sprite.setScale(1);
+            sprite.setAlpha(1);
+            sprite.clearTint();
+
+            const key = `${row},${col}`;
+            this.tileSprites.set(key, sprite);
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * 获取动画配置
+   */
+  public getAnimationConfig(): AnimationConfig {
+    return { ...this.animConfig };
+  }
+
+  /**
+   * 设置动画配置
+   */
+  public setAnimationConfig(config: Partial<AnimationConfig>): void {
+    this.animConfig = { ...this.animConfig, ...config };
+  }
+
+  /**
+   * 获取渲染配置
+   */
+  public getRenderConfig(): BoardRenderConfig {
+    return { ...this.renderConfig };
+  }
+
+  /**
+   * 设置渲染配置
+   */
+  public setRenderConfig(config: Partial<BoardRenderConfig>): void {
+    this.renderConfig = { ...this.renderConfig, ...config };
+  }
+
+  /**
+   * 检查是否正在播放动画
+   */
+  public getIsAnimating(): boolean {
+    return this.isAnimating;
+  }
+}
