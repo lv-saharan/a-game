@@ -1289,15 +1289,94 @@
 | `isPlaying()` | 是否游戏中 | boolean |
 | `isPaused()` | 是否暂停 | boolean |
 
+## 2026-01-31 - 第十九阶段：动画系统 ✅
+
+### 已完成步骤
+
+#### 步骤74：实现 Tile 交换动画 ✅
+- **状态**：已完成
+- **文件**：`src/scenes/GameScene.ts`
+- **功能**：
+  - `animateSwap()` - 交换动画，使用 Phaser Tweens
+  - 动画时长 300ms，使用 Power2 缓动
+  - 无效交换时自动交换回来
+  - 动画完成后触发 `SWAP_COMPLETE` 事件
+
+#### 步骤75：实现 Tile 消除动画 ✅
+- **状态**：已完成
+- **文件**：`src/scenes/GameScene.ts`
+- **功能**：
+  - `animateElimination()` - 消除动画
+  - 缩小并淡出效果（scale: 0, alpha: 0）
+  - 使用 Back.easeIn 缓动，时长 400ms
+  - 动画完成后释放精灵回对象池
+  - 触发 `ELIMINATE_COMPLETE` 事件
+
+#### 步骤76：实现 Tile 下落动画 ✅
+- **状态**：已完成
+- **文件**：`src/scenes/GameScene.ts`
+- **功能**：
+  - `animateFalling()` - 下落动画
+  - 使用 Bounce.easeOut 缓动模拟重力效果
+  - 动态计算时长（根据下落距离）
+  - 更新精灵位置映射
+  - 触发 `FALL_COMPLETE` 事件
+  - `createNewTiles()` - 新棋子从上方进入动画
+
+#### 步骤77：编写 GameScene 测试 ✅
+- **状态**：已完成
+- **文件**：`src/scenes/GameScene.test.ts`
+- **测试覆盖**：
+  - **配置测试**（4个测试）：默认配置、更新配置
+  - **动画状态测试**（1个测试）：初始动画状态
+  - **事件监听测试**（7个测试）：TILE_SWAPPED、TILE_MATCHED、TILE_FALLING 等事件
+  - **场景生命周期测试**（4个测试）：preload、create、update 方法
+  - **坐标转换测试**（1个测试）：棋盘坐标计算
+  - **动画配置边界测试**（2个测试）：部分更新、多次更新
+  - **渲染配置边界测试**（2个测试）：部分更新、零间距
+- **测试结果**：20个测试全部通过 ✅
+
+### 第十九阶段验证结果
+- **类型检查**：`npm run type-check` ✅ 通过（无错误）
+- **单元测试**：`npm run test -- --run GameScene.test.ts` ✅ 20/20 通过
+- **创建的文件**：
+  - `src/scenes/GameScene.ts`（新建，约600行）
+  - `src/scenes/GameScene.test.ts`（新建，约250行）
+
+### GameScene API 总结
+
+| 方法 | 功能 | 说明 |
+|------|------|------|
+| `preload()` | 预加载资源 | 加载宝石、特殊棋子、障碍物纹理 |
+| `create()` | 创建场景 | 初始化管理器、对象池、事件监听 |
+| `update(time, delta)` | 每帧更新 | 更新状态机 |
+| `animateSwap(pos1, pos2, isValid)` | 交换动画 | 300ms，Power2 缓动 |
+| `animateElimination(positions)` | 消除动画 | 缩小淡出，400ms |
+| `animateFalling(movements)` | 下落动画 | Bounce 缓动，模拟重力 |
+| `getAnimationConfig()` | 获取动画配置 | 返回配置副本 |
+| `setAnimationConfig(config)` | 设置动画配置 | 部分更新支持 |
+| `getIsAnimating()` | 检查动画状态 | 是否正在播放动画 |
+
+### 动画配置
+
+```typescript
+{
+  swapDuration: 300,      // 交换动画时长（毫秒）
+  eliminateDuration: 400, // 消除动画时长（毫秒）
+  fallDuration: 500,      // 下落动画时长（毫秒）
+  fallGravity: 2000       // 下落重力加速度
+}
+```
+
 ### 下一步计划
 
 #### 等待用户验证
-- **验证命令**：`npm run test -- --run GameManager.test.ts`
-- **期望结果**：34个测试全部通过
-- **验证通过后**：开始第十九阶段（步骤74-77：动画系统）
+- **验证命令**：`npm run test -- --run GameScene.test.ts`
+- **期望结果**：20个测试全部通过
+- **验证通过后**：开始第二十阶段（步骤78-81：特效系统）
 
 ---
 
-**最后更新**：2026-01-31 18:55
-**当前阶段**：第十八阶段 ✅ 完成（等待用户验证）
-**总进度**：66/104 步骤（63.5%）
+**最后更新**：2026-01-31 19:15
+**当前阶段**：第十九阶段 ✅ 完成（等待用户验证）
+**总进度**：70/104 步骤（67.3%）
