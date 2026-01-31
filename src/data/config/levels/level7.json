@@ -1,0 +1,23 @@
+{
+  "id": 7,
+  "name": "扩展棋盘",
+  "difficulty": "NORMAL",
+  "description": "棋盘扩大到8x8！更多空间意味着更多可能性，但也需要更好的策略。",
+  "boardSize": {
+    "rows": 8,
+    "cols": 8
+  },
+  "tileTypes": 6,
+  "availableTiles": ["RED", "BLUE", "GREEN", "YELLOW", "PURPLE", "ORANGE"],
+  "obstacles": [],
+  "goal": {
+    "type": "score",
+    "target": 1500,
+    "description": "获得1500分"
+  },
+  "maxMoves": 25,
+  "specialEnabled": true,
+  "hintsEnabled": true,
+  "baseScore": 1500,
+  "coinReward": 250
+}

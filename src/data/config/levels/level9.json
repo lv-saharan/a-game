@@ -1,0 +1,61 @@
+{
+  "id": 9,
+  "name": "石头迷宫",
+  "difficulty": "NORMAL",
+  "description": "石块形成了迷宫般的障碍，规划好路线，打破它们！",
+  "boardSize": {
+    "rows": 8,
+    "cols": 8
+  },
+  "tileTypes": 6,
+  "availableTiles": ["RED", "BLUE", "GREEN", "YELLOW", "PURPLE", "ORANGE"],
+  "obstacles": [
+    {
+      "type": "stone",
+      "row": 0,
+      "col": 2,
+      "hp": 2
+    },
+    {
+      "type": "stone",
+      "row": 2,
+      "col": 0,
+      "hp": 2
+    },
+    {
+      "type": "stone",
+      "row": 2,
+      "col": 2,
+      "hp": 2
+    },
+    {
+      "type": "stone",
+      "row": 5,
+      "col": 5,
+      "hp": 2
+    },
+    {
+      "type": "stone",
+      "row": 5,
+      "col": 7,
+      "hp": 2
+    },
+    {
+      "type": "stone",
+      "row": 7,
+      "col": 5,
+      "hp": 2
+    }
+  ],
+  "goal": {
+    "type": "collect",
+    "target": 25,
+    "tileType": "GREEN",
+    "description": "收集25个绿宝石"
+  },
+  "maxMoves": 28,
+  "specialEnabled": true,
+  "hintsEnabled": true,
+  "baseScore": 1000,
+  "coinReward": 280
+}

@@ -1,0 +1,42 @@
+{
+  "id": 4,
+  "name": "石块的挑战",
+  "difficulty": "EASY",
+  "description": "石块比冰层更坚固，需要消除两次才能清除。",
+  "boardSize": {
+    "rows": 6,
+    "cols": 6
+  },
+  "tileTypes": 5,
+  "availableTiles": ["RED", "BLUE", "GREEN", "YELLOW", "ORANGE"],
+  "obstacles": [
+    {
+      "type": "stone",
+      "row": 1,
+      "col": 1,
+      "hp": 2
+    },
+    {
+      "type": "stone",
+      "row": 2,
+      "col": 3,
+      "hp": 2
+    },
+    {
+      "type": "stone",
+      "row": 4,
+      "col": 5,
+      "hp": 2
+    }
+  ],
+  "goal": {
+    "type": "score",
+    "target": 1000,
+    "description": "获得1000分"
+  },
+  "maxMoves": 18,
+  "specialEnabled": true,
+  "hintsEnabled": true,
+  "baseScore": 1000,
+  "coinReward": 180
+}

@@ -1,0 +1,23 @@
+{
+  "id": 1,
+  "name": "第一课：基础操作",
+  "difficulty": "EASY",
+  "description": "欢迎来到消消乐！交换相邻的宝石，让3个或更多相同颜色的宝石连成一线即可消除。",
+  "boardSize": {
+    "rows": 6,
+    "cols": 6
+  },
+  "tileTypes": 5,
+  "availableTiles": ["RED", "BLUE", "GREEN", "YELLOW", "ORANGE"],
+  "obstacles": [],
+  "goal": {
+    "type": "score",
+    "target": 500,
+    "description": "获得500分"
+  },
+  "maxMoves": 10,
+  "specialEnabled": false,
+  "hintsEnabled": true,
+  "baseScore": 500,
+  "coinReward": 100
+}

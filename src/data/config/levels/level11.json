@@ -1,0 +1,60 @@
+{
+  "id": 11,
+  "name": "障碍大师",
+  "difficulty": "NORMAL",
+  "description": "冰层、石块、铁链！三种障碍同时出现，是时候展示你真正的技术了！",
+  "boardSize": {
+    "rows": 8,
+    "cols": 8
+  },
+  "tileTypes": 6,
+  "availableTiles": ["RED", "BLUE", "GREEN", "YELLOW", "PURPLE", "ORANGE"],
+  "obstacles": [
+    {
+      "type": "ice",
+      "row": 1,
+      "col": 3,
+      "hp": 1
+    },
+    {
+      "type": "ice",
+      "row": 1,
+      "col": 4,
+      "hp": 1
+    },
+    {
+      "type": "stone",
+      "row": 3,
+      "col": 1,
+      "hp": 2
+    },
+    {
+      "type": "stone",
+      "row": 3,
+      "col": 6,
+      "hp": 2
+    },
+    {
+      "type": "chain",
+      "row": 6,
+      "col": 3,
+      "hp": 1
+    },
+    {
+      "type": "chain",
+      "row": 6,
+      "col": 4,
+      "hp": 1
+    }
+  ],
+  "goal": {
+    "type": "score",
+    "target": 2000,
+    "description": "获得2000分"
+  },
+  "maxMoves": 30,
+  "specialEnabled": true,
+  "hintsEnabled": true,
+  "baseScore": 2000,
+  "coinReward": 300
+}

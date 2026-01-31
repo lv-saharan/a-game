@@ -1,0 +1,23 @@
+{
+  "id": 6,
+  "name": "元素大师",
+  "difficulty": "EASY",
+  "description": "所有5种元素都已解锁！尝试制造特殊道具来获得更高分数。",
+  "boardSize": {
+    "rows": 6,
+    "cols": 6
+  },
+  "tileTypes": 5,
+  "availableTiles": ["RED", "BLUE", "GREEN", "YELLOW", "ORANGE"],
+  "obstacles": [],
+  "goal": {
+    "type": "score",
+    "target": 1200,
+    "description": "获得1200分"
+  },
+  "maxMoves": 20,
+  "specialEnabled": true,
+  "hintsEnabled": true,
+  "baseScore": 1200,
+  "coinReward": 200
+}

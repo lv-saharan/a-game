@@ -1,0 +1,49 @@
+{
+  "id": 10,
+  "name": "双重挑战",
+  "difficulty": "NORMAL",
+  "description": "同时收集两种不同颜色的宝石，合理分配你的步数！",
+  "boardSize": {
+    "rows": 8,
+    "cols": 8
+  },
+  "tileTypes": 6,
+  "availableTiles": ["RED", "BLUE", "GREEN", "YELLOW", "PURPLE", "ORANGE"],
+  "obstacles": [
+    {
+      "type": "ice",
+      "row": 2,
+      "col": 2,
+      "hp": 1
+    },
+    {
+      "type": "ice",
+      "row": 2,
+      "col": 5,
+      "hp": 1
+    },
+    {
+      "type": "stone",
+      "row": 5,
+      "col": 2,
+      "hp": 2
+    },
+    {
+      "type": "stone",
+      "row": 5,
+      "col": 5,
+      "hp": 2
+    }
+  ],
+  "goal": {
+    "type": "collect",
+    "target": 20,
+    "tileType": "YELLOW",
+    "description": "收集20个黄宝石"
+  },
+  "maxMoves": 30,
+  "specialEnabled": true,
+  "hintsEnabled": true,
+  "baseScore": 800,
+  "coinReward": 300
+}

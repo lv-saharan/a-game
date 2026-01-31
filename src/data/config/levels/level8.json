@@ -1,0 +1,60 @@
+{
+  "id": 8,
+  "name": "冰封世界",
+  "difficulty": "NORMAL",
+  "description": "冰层遍布棋盘！你需要巧妙地消除上方的宝石来打破这些冰层。",
+  "boardSize": {
+    "rows": 8,
+    "cols": 8
+  },
+  "tileTypes": 6,
+  "availableTiles": ["RED", "BLUE", "GREEN", "YELLOW", "PURPLE", "ORANGE"],
+  "obstacles": [
+    {
+      "type": "ice",
+      "row": 1,
+      "col": 1,
+      "hp": 1
+    },
+    {
+      "type": "ice",
+      "row": 1,
+      "col": 6,
+      "hp": 1
+    },
+    {
+      "type": "ice",
+      "row": 3,
+      "col": 3,
+      "hp": 1
+    },
+    {
+      "type": "ice",
+      "row": 3,
+      "col": 4,
+      "hp": 1
+    },
+    {
+      "type": "ice",
+      "row": 6,
+      "col": 1,
+      "hp": 1
+    },
+    {
+      "type": "ice",
+      "row": 6,
+      "col": 6,
+      "hp": 1
+    }
+  ],
+  "goal": {
+    "type": "score",
+    "target": 1800,
+    "description": "获得1800分"
+  },
+  "maxMoves": 25,
+  "specialEnabled": true,
+  "hintsEnabled": true,
+  "baseScore": 1800,
+  "coinReward": 250
+}

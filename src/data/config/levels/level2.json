@@ -1,0 +1,23 @@
+{
+  "id": 2,
+  "name": "初露锋芒",
+  "difficulty": "EASY",
+  "description": "你已经掌握了基本操作，现在试试在更多步数内获得更高分数！",
+  "boardSize": {
+    "rows": 6,
+    "cols": 6
+  },
+  "tileTypes": 5,
+  "availableTiles": ["RED", "BLUE", "GREEN", "YELLOW", "ORANGE"],
+  "obstacles": [],
+  "goal": {
+    "type": "score",
+    "target": 800,
+    "description": "获得800分"
+  },
+  "maxMoves": 12,
+  "specialEnabled": true,
+  "hintsEnabled": true,
+  "baseScore": 800,
+  "coinReward": 120
+}

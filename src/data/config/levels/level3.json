@@ -1,0 +1,37 @@
+{
+  "id": 3,
+  "name": "冰层初现",
+  "difficulty": "EASY",
+  "description": "冰层出现了！在冰层上方的宝石被消除时，冰层会被打破。",
+  "boardSize": {
+    "rows": 6,
+    "cols": 6
+  },
+  "tileTypes": 5,
+  "availableTiles": ["RED", "BLUE", "GREEN", "YELLOW", "ORANGE"],
+  "obstacles": [
+    {
+      "type": "ice",
+      "row": 2,
+      "col": 2,
+      "hp": 1
+    },
+    {
+      "type": "ice",
+      "row": 3,
+      "col": 4,
+      "hp": 1
+    }
+  ],
+  "goal": {
+    "type": "collect",
+    "target": 15,
+    "tileType": "RED",
+    "description": "收集15个红宝石"
+  },
+  "maxMoves": 15,
+  "specialEnabled": true,
+  "hintsEnabled": true,
+  "baseScore": 600,
+  "coinReward": 150
+}

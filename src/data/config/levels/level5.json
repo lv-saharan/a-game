@@ -1,0 +1,49 @@
+{
+  "id": 5,
+  "name": "混合障碍",
+  "difficulty": "EASY",
+  "description": "冰层和石块同时出现，合理规划你的消除顺序！",
+  "boardSize": {
+    "rows": 6,
+    "cols": 6
+  },
+  "tileTypes": 5,
+  "availableTiles": ["RED", "BLUE", "GREEN", "YELLOW", "ORANGE"],
+  "obstacles": [
+    {
+      "type": "ice",
+      "row": 0,
+      "col": 2,
+      "hp": 1
+    },
+    {
+      "type": "ice",
+      "row": 1,
+      "col": 4,
+      "hp": 1
+    },
+    {
+      "type": "stone",
+      "row": 3,
+      "col": 1,
+      "hp": 2
+    },
+    {
+      "type": "stone",
+      "row": 4,
+      "col": 3,
+      "hp": 2
+    }
+  ],
+  "goal": {
+    "type": "collect",
+    "target": 20,
+    "tileType": "BLUE",
+    "description": "收集20个蓝宝石"
+  },
+  "maxMoves": 20,
+  "specialEnabled": true,
+  "hintsEnabled": true,
+  "baseScore": 800,
+  "coinReward": 200
+}
