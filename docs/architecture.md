@@ -26,7 +26,7 @@
 
 | 文件 | 职责 | 说明 |
 |------|------|------|
-| `index.html` | 应用入口HTML | 包含ui-root和phaser-root双容器 |
+| `index.html` | **应用入口HTML** | 包含ui-root和phaser-root双容器，加载src/main.ts |
 
 **双容器架构**：
 ```html
@@ -286,8 +286,8 @@ import type { Tile, MatchResult } from '@core/types/tile';
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    Application Entry                      │
-│                     (src/main.ts)                          │
+│                 Application Entry Points                  │
+│  HTML: public/index.html  →  JS: src/main.ts              │
 └───────────────────┬─────────────────────────────────────┘
                     │
         ┌───────────┴───────────┐

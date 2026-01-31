@@ -83,8 +83,8 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    Application Entry                      │
-│                     (main.ts)                          │
+│                 Application Entry Points                  │
+│  HTML: public/index.html  →  JS: src/main.ts              │
 └───────────────────┬─────────────────────────────────────┘
                     │
         ┌───────────┴───────────┐
@@ -703,7 +703,7 @@ export const LevelSelect: React.FC = () => {
 ```
 a-game/
 ├── src/
-│   ├── main.ts                    # 应用入口
+│   ├── main.ts                    # JS应用入口（被index.html加载）
 │   │
 │   ├── core/                     # 核心游戏逻辑
 │   │   ├── GameManager.ts         # 游戏总控制器

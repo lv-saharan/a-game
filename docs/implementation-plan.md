@@ -39,7 +39,7 @@
 **验证**：HTML 中包含两个独立容器，z-index 正确设置
 
 ### 步骤6：配置 React + Phaser 共存
-在 `src/main.ts` 中：
+创建 `src/main.ts`（JS应用入口，被public/index.html加载）：
 - 使用 `createRoot` 挂载 React 到 ui-root
 - 初始化 Phaser Game，parent 指向 phaser-root
 - 通过 EventManager 进行双向往数据通信
@@ -375,8 +375,10 @@ interface GameSaveData {
 
 ## 第十四阶段：React 集成
 
-### 步骤57：创建 UI 主入口
-创建 `src/ui/main.tsx`，使用 createRoot 挂载到 ui-root，集成 LevelSelect、ScoreBoard、Settings、Achievements 组件。
+### 步骤57：创建 React UI 组件入口
+创建 `src/ui/main.tsx`（React组件根组件，被src/main.ts导入使用）：
+- 定义 App 组件，集成 LevelSelect、ScoreBoard、Settings、Achievements
+- 使用 createRoot 渲染到 ui-root 容器
 
 **验证**：UI 正确渲染到页面，组件正常工作
 

@@ -4,7 +4,6 @@
   "private": true,
   "description": "Web-based Match-3 puzzle game built with Phaser 3, React 18, and TypeScript",
   "type": "module",
-  "main": "src/main.ts",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
