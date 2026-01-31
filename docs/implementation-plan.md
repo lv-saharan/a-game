@@ -32,14 +32,14 @@
 **验证**：所有文件夹存在，符合预定结构
 
 ### 步骤5：准备 React + Phaser 集成容器
-在 `index.html`（位于public目录）中创建两个独立 DOM 容器：
+在 `index.html`（位于根目录）中创建两个独立 DOM 容器：
 - `<div id="ui-root">`（z-index: 100）用于 React UI
 - `<div id="phaser-root">`（z-index: 10）用于 Phaser Game
 
 **验证**：HTML 中包含两个独立容器，z-index 正确设置
 
 ### 步骤6：配置 React + Phaser 共存
-创建 `src/main.ts`（JS应用入口，被index.html加载）：
+创建 `src/main.ts`（JS应用入口，被根目录index.html加载）：
 - 使用 `createRoot` 挂载 React 到 ui-root
 - 初始化 Phaser Game，parent 指向 phaser-root
 - 通过 EventManager 进行双向往数据通信

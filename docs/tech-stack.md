@@ -703,7 +703,7 @@ export const LevelSelect: React.FC = () => {
 ```
 a-game/
 ├── src/
-│   ├── main.ts                    # JS应用入口（被public/index.html加载）
+│   ├── main.ts                    # JS应用入口（被index.html加载）
 │   │
 │   ├── core/                     # 核心游戏逻辑
 │   │   ├── GameManager.ts         # 游戏总控制器
@@ -790,8 +790,7 @@ a-game/
 │       │   └── sfx/
 │       └── fonts/
 │
-├── public/                      # 静态资源
-│   └── index.html
+├── public/                      # 静态资源（开发服务器根目录）
 │
 ├── types/                       # 全局类型定义
 │   └── global.d.ts

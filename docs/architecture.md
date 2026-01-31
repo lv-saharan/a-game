@@ -26,7 +26,7 @@
 
 | 文件 | 职责 | 说明 |
 |------|------|------|
-| `index.html` | **应用入口HTML** | 包含ui-root和phaser-root双容器，加载src/main.ts |
+| `index.html` | **应用入口HTML**（位于根目录） | 包含ui-root和phaser-root双容器，加载src/main.ts |
 
 **双容器架构**：
 ```html
