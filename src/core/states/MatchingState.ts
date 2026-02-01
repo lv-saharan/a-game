@@ -1,5 +1,5 @@
 // MatchingState - 匹配检查状态
-// 检查并处理棋子匹配，播放消除动画
+// 简化版本：立即执行消除，动画并行播放
 
 import { BaseGameState, GameStateType, type IGameContext } from './IGameState';
 import { GameEvents } from '../types/events';
@@ -8,28 +8,18 @@ import type { MatchResult } from '../strategies/IMatchStrategy';
 /**
  * MatchingState 类
  * 处理匹配检查和消除逻辑的状态
+ *
+ * 简化流程：
+ * 1. 进入状态立即执行消除（数据更新）
+ * 2. 发出 TILE_MATCHED 事件让 GameScene 播放动画（视觉效果）
+ * 3. 等待动画完成后进入 FallingState
  */
 export class MatchingState extends BaseGameState {
   readonly type = GameStateType.MATCHING;
 
-  /**
-   * 匹配结果列表
-   */
   private matches: MatchResult[] = [];
-
-  /**
-   * 是否已完成匹配处理
-   */
   private isProcessingComplete: boolean = false;
 
-  /**
-   * 动画持续时间（毫秒）
-   */
-  private readonly ANIMATION_DURATION: number = 500;
-
-  /**
-   * 进入状态 - 执行匹配检查
-   */
   enter(context: IGameContext): void {
     super.enter(context);
     this.isProcessingComplete = false;
@@ -39,116 +29,98 @@ export class MatchingState extends BaseGameState {
     this.matches = context.engine.findMatches();
 
     if (this.matches.length === 0) {
-      // 没有匹配，直接标记完成
       this.isProcessingComplete = true;
+      console.log('[MatchingState] No matches, completing immediately');
     } else {
-      // 有匹配，消除棋子
-      this.processMatches(context);
+      console.log(
+        `[MatchingState] Found ${this.matches.length} matches with ${this.matches.flatMap((m) => m.matchedTiles).length} total tiles`
+      );
+
+      // 立即执行消除（数据更新）
+      this.executeElimination(context);
+
+      // 发出事件让 GameScene 播放动画（视觉效果，不影响数据）
+      this.notifyElimination(context);
     }
 
-    // 发送状态改变事件
     context.eventManager.emit(GameEvents.STATE_CHANGED, {
       previousState: GameStateType.IDLE,
-      currentState: this.type
+      currentState: this.type,
     });
   }
 
   /**
-   * 处理匹配
+   * 立即执行消除（数据更新）
    */
-  private processMatches(context: IGameContext): void {
-    let totalScore = 0;
-    const specialTiles: Array<{ type: string; position: { row: number; col: number } }> = [];
+  private executeElimination(context: IGameContext): void {
+    console.log('[MatchingState] Executing elimination immediately...');
+    context.engine.eliminateMatches(this.matches);
+    console.log('[MatchingState] Elimination complete, board has empty spaces now');
+  }
 
-    for (const match of this.matches) {
-      totalScore += match.score;
-
-      // 标记棋子为匹配中
-      for (const tile of match.matchedTiles) {
-        tile.markForMatch();
-      }
-
-      // 收集特殊棋子信息
-      if (match.specialCreated && match.specialPosition) {
-        specialTiles.push({
-          type: match.specialCreated,
-          position: match.specialPosition
-        });
-      }
-    }
-
-    // 发送匹配事件
-    context.eventManager.emit(GameEvents.TILE_MATCHED, {
-      matchedTiles: this.matches.flatMap(m => m.matchedTiles.map(t => ({
-        tileId: t.id,
+  /**
+   * 通知 GameScene 播放消除动画
+   */
+  private notifyElimination(context: IGameContext): void {
+    const matchedTiles = this.matches.flatMap((m) =>
+      m.matchedTiles.map((t) => ({
         row: t.row,
         col: t.col,
-        type: t.type
-      }))),
+      }))
+    );
+
+    const totalScore = this.matches.reduce((sum, m) => sum + m.score, 0);
+
+    console.log(
+      `[MatchingState] Notifying GameScene to play elimination animation for ${matchedTiles.length} tiles`
+    );
+
+    context.eventManager.emit(GameEvents.TILE_MATCHED, {
+      matchedTiles,
       score: totalScore,
-      combo: 1, // 基础连击数
-      specialTiles
+      combo: 1,
     });
 
-    // 发送分数更新事件
     context.eventManager.emit(GameEvents.SCORE_UPDATED, {
       currentScore: totalScore,
       addedScore: totalScore,
-      combo: 1
+      combo: 1,
     });
   }
 
-  /**
-   * 退出状态
-   */
-  exit(context: IGameContext): void {
-    super.exit(context);
-
-    // 执行实际的消除
-    if (this.matches.length > 0) {
-      context.engine.eliminateMatches(this.matches);
-    }
-
-    // 清除匹配结果
-    this.matches = [];
-    this.isProcessingComplete = false;
-  }
-
-  /**
-   * 更新状态 - 等待动画完成
-   */
   update(context: IGameContext, delta: number): void {
     super.update(context, delta);
 
-    // 如果没有匹配，立即完成
     if (this.matches.length === 0) {
       this.isProcessingComplete = true;
       return;
     }
 
-    // 等待动画完成
-    if (this.elapsed >= this.ANIMATION_DURATION && !this.isProcessingComplete) {
+    // 等待动画完成后发出 ELIMINATE_COMPLETE
+    // 动画时长约 400ms，加上一些缓冲
+    if (this.elapsed >= 500 && !this.isProcessingComplete) {
       this.isProcessingComplete = true;
-
-      // 发送动画完成事件，通知状态机切换到 FallingState
+      console.log('[MatchingState] Animation wait complete, emitting ELIMINATE_COMPLETE');
       context.eventManager.emit(GameEvents.ELIMINATE_COMPLETE, {
-        animationType: 'eliminate',
-        tileIds: this.matches.flatMap(m => m.matchedTiles.map(t => t.id))
+        tileCount: this.matches.flatMap((m) => m.matchedTiles).length,
       });
     }
   }
 
-  /**
-   * 检查是否处理完成
-   */
-  public isComplete(): boolean {
+  exit(context: IGameContext): void {
+    super.exit(context);
+    this.matches = [];
+    this.isProcessingComplete = false;
+  }
+
+  isComplete(): boolean {
     return this.isProcessingComplete;
   }
 
   /**
-   * 获取匹配结果
+   * 获取匹配结果（供测试使用）
    */
-  public getMatches(): MatchResult[] {
+  getMatches(): MatchResult[] {
     return [...this.matches];
   }
 }

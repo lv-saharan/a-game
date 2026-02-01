@@ -2,7 +2,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { EventManager } from './EventManager';
-import { GameEvents } from '@core/types/events';
+import { GameEvents } from '../types/events';
 
 describe('EventManager', () => {
   // 每个测试前重置单例

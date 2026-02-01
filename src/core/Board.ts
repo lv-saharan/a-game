@@ -153,38 +153,73 @@ export class Board {
   }
 
   /**
-   * 应用重力（上方棋子下落）
+   * 应用重力（上方棋子下落）- 标准算法实现
+   * 算法：对每列分段处理（障碍物将列分成多个区域），每段内棋子下落到底
    * @returns 发生下落的棋子列表（用于动画）
    */
   public applyGravity(): Array<{ tile: Tile; fromRow: number; toRow: number }> {
     const fallingTiles: Array<{ tile: Tile; fromRow: number; toRow: number }> = [];
 
     for (let col = 0; col < this.size.cols; col++) {
-      let emptyRow = this.size.rows - 1;
-
-      // 从底部向上扫描
-      for (let row = this.size.rows - 1; row >= 0; row--) {
+      // 找到该列所有障碍物的位置，将列分成多个段
+      const obstacleRows: number[] = [];
+      for (let row = 0; row < this.size.rows; row++) {
         const tile = this.grid[row][col];
+        if (tile?.isObstacle) {
+          obstacleRows.push(row);
+        }
+      }
 
-        if (tile && !tile.isObstacle) {
-          if (row !== emptyRow) {
-            // 记录下落
+      // 定义每个段的范围 [startRow, endRow]（包含）
+      const segments: Array<{ start: number; end: number }> = [];
+      let currentStart = 0;
+      
+      for (const obstacleRow of obstacleRows) {
+        // 障碍物上方的区域是一个段
+        if (currentStart <= obstacleRow - 1) {
+          segments.push({ start: currentStart, end: obstacleRow - 1 });
+        }
+        currentStart = obstacleRow + 1;
+      }
+      
+      // 最后一个障碍物下方的区域
+      if (currentStart <= this.size.rows - 1) {
+        segments.push({ start: currentStart, end: this.size.rows - 1 });
+      }
+
+      // 对每个段应用重力
+      for (const segment of segments) {
+        // 收集该段内所有非空棋子
+        const tilesInSegment: Array<{ tile: Tile; originalRow: number }> = [];
+        for (let row = segment.end; row >= segment.start; row--) {
+          const tile = this.grid[row][col];
+          if (tile && !tile.isObstacle) {
+            tilesInSegment.push({ tile, originalRow: row });
+          }
+        }
+
+        // 清空该段
+        for (let row = segment.start; row <= segment.end; row++) {
+          const tile = this.grid[row][col];
+          if (tile && !tile.isObstacle) {
+            this.grid[row][col] = null;
+          }
+        }
+
+        // 从段底部开始重新放置棋子
+        let currentRow = segment.end;
+        for (const { tile, originalRow } of tilesInSegment) {
+          if (originalRow !== currentRow) {
             fallingTiles.push({
               tile,
-              fromRow: row,
-              toRow: emptyRow
+              fromRow: originalRow,
+              toRow: currentRow
             });
-
-            // 移动棋子
-            this.grid[emptyRow][col] = tile;
-            this.grid[row][col] = null;
-            tile.setPosition(emptyRow, col);
             tile.markForFall();
           }
-          emptyRow--;
-        } else if (tile?.isObstacle) {
-          // 障碍物不移动，直接跳过
-          emptyRow = row - 1;
+          this.grid[currentRow][col] = tile;
+          tile.setPosition(currentRow, col);
+          currentRow--;
         }
       }
     }

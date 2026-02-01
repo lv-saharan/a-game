@@ -178,48 +178,44 @@ const App: React.FC = () => {
    * 渲染游戏界面
    */
   const renderGame = () => (
-    <div className="min-h-screen bg-gray-900 p-6">
-      <div className="max-w-6xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <button
-            onClick={() => {
-              setCurrentScreen('levelSelect');
-            }}
-            className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            退出
-          </button>
-          <h2 className="text-2xl font-bold text-white">第 {currentLevel} 关</h2>
-          <div className="w-20" />
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* 左侧：分数面板 */}
-          <div className="lg:col-span-1">
-            <ScoreBoard
-              currentScore={currentScore}
-              remainingMoves={remainingMoves}
-              maxMoves={maxMoves}
-              targetScore={targetScore}
-              goalType="score"
-            />
-          </div>
-
-          {/* 中间/右侧：游戏区域（由 Phaser 渲染） */}
-          <div className="lg:col-span-2">
-            <div className="bg-gray-800 rounded-xl p-8 min-h-[500px] flex items-center justify-center">
-              <p className="text-gray-500">
-                游戏区域由 Phaser 渲染
-                <br />
-                <span className="text-sm">（此处显示 8x8 棋盘）</span>
-              </p>
-            </div>
-          </div>
-        </div>
+    <div 
+      className="absolute top-0 left-0 h-full pointer-events-none" 
+      style={{ 
+        backgroundColor: 'transparent',
+        width: '40%', // 只占据左侧40%区域
+        maxWidth: '500px',
+        zIndex: 100
+      }}
+    >
+      {/* 顶部导航栏 */}
+      <div className="p-4 flex items-center justify-between pointer-events-auto">
+        <button
+          onClick={() => {
+            setCurrentScreen('levelSelect');
+          }}
+          className="flex items-center gap-2 text-white hover:text-gray-300 transition-colors"
+        >
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+          退出
+        </button>
+        <h2 className="text-2xl font-bold text-white drop-shadow-lg">第 {currentLevel} 关</h2>
+        <div className="w-20" />
       </div>
+
+      {/* 左侧分数面板 */}
+      <div className="p-4 pointer-events-auto">
+        <ScoreBoard
+          currentScore={currentScore}
+          remainingMoves={remainingMoves}
+          maxMoves={maxMoves}
+          targetScore={targetScore}
+          goalType="score"
+        />
+      </div>
+
+      {/* 右侧60%区域完全透明，让Phaser canvas接收所有事件 */}
     </div>
   );
 

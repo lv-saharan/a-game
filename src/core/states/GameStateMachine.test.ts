@@ -62,8 +62,8 @@ describe('GameStateMachine', () => {
     it('交换完成后应该从 IdleState 切换到 MatchingState', () => {
       machine.start();
       
-      // 触发交换完成事件
-      eventManager.emit(GameEvents.SWAP_COMPLETE, {});
+      // 触发交换完成事件（需要 success: true）
+      eventManager.emit(GameEvents.SWAP_COMPLETE, { success: true });
       
       expect(machine.getCurrentStateType()).toBe(GameStateType.MATCHING);
     });
@@ -71,8 +71,8 @@ describe('GameStateMachine', () => {
     it('消除完成后应该从 MatchingState 切换到 FallingState', () => {
       machine.start();
       
-      // 先切换到 MatchingState
-      eventManager.emit(GameEvents.SWAP_COMPLETE, {});
+      // 先切换到 MatchingState（需要 success: true）
+      eventManager.emit(GameEvents.SWAP_COMPLETE, { success: true });
       expect(machine.getCurrentStateType()).toBe(GameStateType.MATCHING);
       
       // 触发消除完成事件
@@ -84,8 +84,8 @@ describe('GameStateMachine', () => {
     it('下落完成后应该触发状态转换', () => {
       machine.start();
       
-      // 切换到 MatchingState
-      eventManager.emit(GameEvents.SWAP_COMPLETE, {});
+      // 切换到 MatchingState（需要 success: true）
+      eventManager.emit(GameEvents.SWAP_COMPLETE, { success: true });
       expect(machine.getCurrentStateType()).toBe(GameStateType.MATCHING);
       
       // 切换到 FallingState

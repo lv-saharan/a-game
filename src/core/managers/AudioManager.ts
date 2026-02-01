@@ -119,6 +119,12 @@ export class AudioManager {
       return;
     }
 
+    // 检查音频资源是否已加载到缓存
+    if (!this.scene.cache.audio.exists(key)) {
+      console.warn(`AudioManager: Audio key "${key}" not found in cache, skipping BGM playback`);
+      return;
+    }
+
     // 停止当前 BGM
     this.stopBgm();
 
@@ -174,6 +180,12 @@ export class AudioManager {
   public playSfx(key: string): void {
     if (!this.scene) {
       console.warn('AudioManager: Scene not set');
+      return;
+    }
+
+    // 检查音频资源是否已加载到缓存
+    if (!this.scene.cache.audio.exists(key)) {
+      console.warn(`AudioManager: Audio key "${key}" not found in cache, skipping SFX playback`);
       return;
     }
 

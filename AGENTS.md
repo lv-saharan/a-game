@@ -8,6 +8,7 @@ This file provides essential guidelines for agentic coding agents working on thi
 # 写任何代码前必须完整阅读 docs/@architecture.md（包含完整数据库结构）
 # 写任何代码前必须完整阅读 docs/@game-design-document.md
 # 每完成一个重大功能或里程碑后，必须更新 docs/@architecture.md
+# 每个bug修复都在 docs/@bugs.md 文件中记录bug描述、解决办法，提供后续的修改参考
 
 ## Build Commands
 

@@ -287,6 +287,9 @@ export class GameManager {
       levelConfig.boardSize.cols
     );
 
+    // 填充初始棋子（必须在添加障碍物之前）
+    this.currentLevel.board.fill();
+
     // 创建匹配引擎
     this.currentLevel.engine = new Match3Engine(this.currentLevel.board);
 

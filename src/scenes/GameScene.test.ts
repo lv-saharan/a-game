@@ -148,7 +148,10 @@ describe('GameScene', () => {
       });
 
       mockEventManager.emit(GameEvents.TILE_MATCHED, {
-        tiles: [{ row: 0, col: 0 }, { row: 0, col: 1 }],
+        tiles: [
+          { row: 0, col: 0 },
+          { row: 0, col: 1 },
+        ],
       });
 
       expect(eventReceived).toBe(true);
@@ -236,7 +239,7 @@ describe('GameScene', () => {
       const config = gameScene.getRenderConfig();
       const totalSize = config.tileSize + config.tileSpacing;
 
-      // 验证配置计算逻辑
+      // 验证配置计算逻辑 (tileSize=64, tileSpacing=4, boardOffsetX=100)
       expect(totalSize).toBe(68);
       expect(config.boardOffsetX + 0 * totalSize + config.tileSize / 2).toBe(132);
     });

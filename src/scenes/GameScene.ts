@@ -14,20 +14,20 @@ import type { Position } from '../core/types/tile';
  * 动画配置
  */
 export interface AnimationConfig {
-  swapDuration: number;      // 交换动画时长（毫秒）
+  swapDuration: number; // 交换动画时长（毫秒）
   eliminateDuration: number; // 消除动画时长（毫秒）
-  fallDuration: number;      // 下落动画时长（毫秒）
-  fallGravity: number;       // 下落重力加速度
+  fallDuration: number; // 下落动画时长（毫秒）
+  fallGravity: number; // 下落重力加速度
 }
 
 /**
  * 棋盘渲染配置
  */
 export interface BoardRenderConfig {
-  tileSize: number;          // 棋子大小（像素）
-  tileSpacing: number;       // 棋子间距（像素）
-  boardOffsetX: number;      // 棋盘X偏移
-  boardOffsetY: number;      // 棋盘Y偏移
+  tileSize: number; // 棋子大小（像素）
+  tileSpacing: number; // 棋子间距（像素）
+  boardOffsetX: number; // 棋盘X偏移
+  boardOffsetY: number; // 棋盘Y偏移
 }
 
 /**
@@ -215,25 +215,70 @@ export class GameScene extends Phaser.Scene {
    * 注册事件监听器
    */
   private registerEventListeners(): void {
-    // 监听棋子交换事件
-    this.eventManager.on(GameEvents.TILE_SWAPPED, (data: { tile1: Position; tile2: Position; isValid: boolean }) => {
-      this.animateSwap(data.tile1, data.tile2, data.isValid);
+    // 监听关卡开始事件，初始化棋盘渲染
+    this.eventManager.on(GameEvents.LEVEL_START, () => {
+      console.log('[GameScene] Level started, initializing board...');
+      this.initializeBoard();
     });
+
+    // 监听棋子交换事件
+    this.eventManager.on(
+      GameEvents.TILE_SWAPPED,
+      (data: { tile1: Position; tile2: Position; isValid: boolean }) => {
+        this.animateSwap(data.tile1, data.tile2, data.isValid);
+      }
+    );
 
     // 监听棋子匹配事件
-    this.eventManager.on(GameEvents.TILE_MATCHED, (data: { tiles: Position[] }) => {
-      this.animateElimination(data.tiles);
-    });
+    this.eventManager.on(
+      GameEvents.TILE_MATCHED,
+      (data: { matchedTiles: Array<{ row: number; col: number }> }) => {
+        console.log(
+          `[GameScene] TILE_MATCHED received with ${data.matchedTiles?.length || 0} tiles`
+        );
+        if (data.matchedTiles && data.matchedTiles.length > 0) {
+          this.animateElimination(data.matchedTiles);
+        }
+      }
+    );
 
     // 监听重力下落事件
-    this.eventManager.on(GameEvents.TILE_FALLING, (data: { movements: Array<{ from: Position; to: Position; tile: Tile }> }) => {
-      this.animateFalling(data.movements);
-    });
+    this.eventManager.on(
+      GameEvents.TILE_FALLING,
+      (data: {
+        fallingTiles?: Array<{
+          tileId: string;
+          from: { row: number; col: number };
+          to: { row: number; col: number };
+        }>;
+      }) => {
+        console.log(
+          `[GameScene] TILE_FALLING received with ${data.fallingTiles?.length || 0} tiles`
+        );
+        if (data.fallingTiles && data.fallingTiles.length > 0) {
+          // 转换数据格式
+          const movements = data.fallingTiles
+            .map((info) => ({
+              from: info.from,
+              to: info.to,
+              tile: this.gameManager.getBoard()?.getTile(info.to.row, info.to.col),
+            }))
+            .filter((m) => m.tile !== null) as Array<{ from: Position; to: Position; tile: Tile }>;
+
+          if (movements.length > 0) {
+            this.animateFalling(movements);
+          }
+        }
+      }
+    );
 
     // 监听新棋子生成事件
-    this.eventManager.on(GameEvents.TILE_CREATED, (data: { tiles: Array<{ position: Position; tile: Tile }> }) => {
-      this.createNewTiles(data.tiles);
-    });
+    this.eventManager.on(
+      GameEvents.TILE_CREATED,
+      (data: { tiles: Array<{ position: Position; tile: Tile }> }) => {
+        this.createNewTiles(data.tiles);
+      }
+    );
 
     // 监听关卡完成事件，显示最终星级
     this.eventManager.on(GameEvents.LEVEL_COMPLETE, (data: { stars?: number }) => {
@@ -453,14 +498,16 @@ export class GameScene extends Phaser.Scene {
   // ==================== 步骤75: 消除动画 ====================
 
   /**
-   * 播放消除动画
+   * 播放消除动画（纯视觉效果，数据已在 MatchingState 中更新）
    * @param positions - 要消除的棋子位置数组
    */
-  private animateElimination(positions: Position[]): void {
+  private animateElimination(positions: Array<{ row: number; col: number }>): void {
     this.isAnimating = true;
 
     let completedCount = 0;
     const totalCount = positions.length;
+
+    console.log(`[GameScene] Playing elimination animation for ${totalCount} tiles`);
 
     for (const position of positions) {
       const key = `${position.row},${position.col}`;
@@ -475,14 +522,14 @@ export class GameScene extends Phaser.Scene {
           duration: this.animConfig.eliminateDuration,
           ease: 'Back.easeIn',
           onComplete: () => {
-            // 释放精灵回对象池
-            this.tilePool.release(sprite);
+            // 动画完成，清理精灵
             this.tileSprites.delete(key);
+            this.tilePool.release(sprite);
 
             completedCount++;
             if (completedCount === totalCount) {
+              console.log('[GameScene] Elimination animation complete');
               this.isAnimating = false;
-              this.eventManager.emit(GameEvents.ELIMINATE_COMPLETE, { positions });
             }
           },
         });
@@ -490,7 +537,6 @@ export class GameScene extends Phaser.Scene {
         completedCount++;
         if (completedCount === totalCount) {
           this.isAnimating = false;
-          this.eventManager.emit(GameEvents.ELIMINATE_COMPLETE, { positions });
         }
       }
     }
@@ -508,6 +554,12 @@ export class GameScene extends Phaser.Scene {
     let completedCount = 0;
     const totalCount = movements.length;
 
+    // 如果没有移动的棋子，直接触发完成事件
+    if (totalCount === 0) {
+      this.onFallingComplete(movements);
+      return;
+    }
+
     for (const movement of movements) {
       const fromKey = `${movement.from.row},${movement.from.col}`;
       const toKey = `${movement.to.row},${movement.to.col}`;
@@ -518,10 +570,7 @@ export class GameScene extends Phaser.Scene {
 
         // 计算下落距离，用于动态调整时长
         const distance = Math.abs(movement.to.row - movement.from.row);
-        const duration = Math.min(
-          this.animConfig.fallDuration,
-          200 + distance * 100
-        );
+        const duration = Math.min(this.animConfig.fallDuration, 200 + distance * 100);
 
         // 下落动画（带重力效果）
         this.tweens.add({
@@ -537,25 +586,29 @@ export class GameScene extends Phaser.Scene {
 
             completedCount++;
             if (completedCount === totalCount) {
-              this.isAnimating = false;
-              this.eventManager.emit(GameEvents.FALL_COMPLETE, { movements });
+              this.onFallingComplete(movements);
             }
           },
         });
       } else {
         completedCount++;
         if (completedCount === totalCount) {
-          this.isAnimating = false;
-          this.eventManager.emit(GameEvents.FALL_COMPLETE, { movements });
+          this.onFallingComplete(movements);
         }
       }
     }
+  }
 
-    // 如果没有移动的棋子，直接触发完成事件
-    if (totalCount === 0) {
-      this.isAnimating = false;
-      this.eventManager.emit(GameEvents.FALL_COMPLETE, { movements });
-    }
+  /**
+   * 下落动画完成回调
+   */
+  private onFallingComplete(movements: Array<{ from: Position; to: Position; tile: Tile }>): void {
+    console.log('[GameScene] Falling animation complete');
+
+    // 发出下落完成事件
+    this.isAnimating = false;
+    this.eventManager.emit(GameEvents.FALL_COMPLETE, { movements });
+    console.log('[GameScene] FALL_COMPLETE emitted');
   }
 
   /**
@@ -677,18 +730,13 @@ export class GameScene extends Phaser.Scene {
    */
   private initializeStarsDisplay(): void {
     // 创建星级文本显示（位于屏幕右上角）
-    this.starsText = this.add.text(
-      this.cameras.main.width - 20,
-      20,
-      '⭐ 0',
-      {
-        fontSize: '24px',
-        fontStyle: 'bold',
-        color: '#FFD700',
-        stroke: '#000000',
-        strokeThickness: 3,
-      }
-    );
+    this.starsText = this.add.text(this.cameras.main.width - 20, 20, '⭐ 0', {
+      fontSize: '24px',
+      fontStyle: 'bold',
+      color: '#FFD700',
+      stroke: '#000000',
+      strokeThickness: 3,
+    });
     this.starsText.setOrigin(1, 0); // 右对齐
     this.starsText.setDepth(100); // 确保在最上层
     this.starsText.setVisible(false); // 初始隐藏
@@ -732,18 +780,13 @@ export class GameScene extends Phaser.Scene {
     const centerX = this.cameras.main.centerX;
     const centerY = this.cameras.main.centerY - 100;
 
-    const finalStarsText = this.add.text(
-      centerX,
-      centerY,
-      '⭐'.repeat(stars),
-      {
-        fontSize: '64px',
-        fontStyle: 'bold',
-        color: '#FFD700',
-        stroke: '#000000',
-        strokeThickness: 6,
-      }
-    );
+    const finalStarsText = this.add.text(centerX, centerY, '⭐'.repeat(stars), {
+      fontSize: '64px',
+      fontStyle: 'bold',
+      color: '#FFD700',
+      stroke: '#000000',
+      strokeThickness: 6,
+    });
     finalStarsText.setOrigin(0.5);
     finalStarsText.setDepth(200);
     finalStarsText.setScale(0);

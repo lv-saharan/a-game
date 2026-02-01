@@ -1,6 +1,7 @@
 // 消消乐游戏主入口
 // 负责初始化 React UI 和 Phaser Game
 
+import './index.css'; // 导入Tailwind CSS
 import { initReactUI } from './ui/main';
 import Phaser from 'phaser';
 import { GameScene } from './scenes/GameScene';
@@ -14,8 +15,8 @@ if (gameContainer) {
   const config: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
     parent: gameContainer,
-    width: 800,
-    height: 600,
+    width: 520,
+    height: 520,
     backgroundColor: '#2d2d2d',
     scene: [GameScene],
     scale: {

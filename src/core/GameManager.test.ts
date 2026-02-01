@@ -21,6 +21,11 @@ vi.mock('phaser', () => {
             destroy: vi.fn(),
           }),
         };
+        cache = {
+          audio: {
+            exists: vi.fn().mockReturnValue(true), // Mock the audio cache exists method
+          },
+        };
       },
       Sound: {
         BaseSoundManager: class MockBaseSoundManager {},
@@ -58,6 +63,33 @@ describe('GameManager', () => {
 
     // 清理 localStorage
     localStorage.clear();
+
+    // Mock fetch API for loading level JSON files
+    (globalThis as unknown as { fetch: typeof fetch }).fetch = vi.fn().mockImplementation((url: string) => {
+      const levelId = url.match(/level(\d+)\.json$/)?.[1];
+      if (levelId) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({
+            id: parseInt(levelId),
+            name: `Level ${levelId}`,
+            difficulty: 'EASY',
+            description: `Test level ${levelId}`,
+            boardSize: { rows: 6, cols: 6 },
+            tileTypes: 5,
+            availableTiles: ['RED', 'BLUE', 'GREEN', 'YELLOW', 'ORANGE'],
+            obstacles: [],
+            goal: { type: 'score', target: 500, description: 'Get 500 points' },
+            maxMoves: 10,
+            specialEnabled: true,
+            hintsEnabled: true,
+            baseScore: 500,
+            coinReward: 100,
+          }),
+        } as Response);
+      }
+      return Promise.reject(new Error('Not found'));
+    });
   });
 
   afterEach(() => {

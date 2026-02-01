@@ -73,9 +73,13 @@ export class LevelManager {
     }
 
     try {
-      // 动态导入关卡配置
-      const levelModule = await import(`../../data/config/levels/level${levelId}.json`);
-      return levelModule.default as LevelConfig;
+      // 使用fetch加载关卡配置（避免Vite动态导入JSON的问题）
+      const response = await fetch(`/src/data/config/levels/level${levelId}.json`);
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      const levelConfig = await response.json() as LevelConfig;
+      return levelConfig;
     } catch (error) {
       console.error(`Failed to load level ${levelId}:`, error);
       return null;

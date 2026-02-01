@@ -79,11 +79,17 @@ export class IdleState extends BaseGameState {
 
     // 如果点击相邻棋子，尝试交换
     if (this.selectedTile.isAdjacentTo(tile)) {
+      // 清除选中状态
+      const previousSelected = this.selectedTile;
+      previousSelected.deselect();
+      this.selectedTile = null;
+
+      // 发出交换事件，由状态机处理交换逻辑
       context.eventManager.emit(GameEvents.TILE_SWAPPED, {
         tile1: {
-          tileId: this.selectedTile.id,
-          row: this.selectedTile.row,
-          col: this.selectedTile.col
+          tileId: previousSelected.id,
+          row: previousSelected.row,
+          col: previousSelected.col
         },
         tile2: {
           tileId: tile.id,
@@ -92,17 +98,7 @@ export class IdleState extends BaseGameState {
         },
         isValid: true
       });
-
-      // 清除选中状态
-      const previousSelected = this.selectedTile;
-      previousSelected.deselect();
-      this.selectedTile = null;
-
-      // 触发交换完成事件，通知状态机切换到 MatchingState
-      context.eventManager.emit(GameEvents.SWAP_COMPLETE, {
-        tile1: previousSelected,
-        tile2: tile
-      });
+      // 注意：不要在这里发出 SWAP_COMPLETE，让状态机在确认交换有效后再发出
     } else {
       // 不相邻，切换到新选中的棋子
       this.selectedTile.deselect();
