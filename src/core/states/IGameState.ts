@@ -9,12 +9,12 @@ import type { EventManager } from '../utils/EventManager';
  * 游戏状态类型枚举
  */
 export enum GameStateType {
-  IDLE = 'idle',           // 等待输入
-  MATCHING = 'matching',   // 匹配检查中
-  FALLING = 'falling',     // 下落动画中
-  PAUSED = 'paused',       // 游戏暂停
+  IDLE = 'idle', // 等待输入
+  MATCHING = 'matching', // 匹配检查中
+  FALLING = 'falling', // 下落动画中
+  PAUSED = 'paused', // 游戏暂停
   GAME_OVER = 'game_over', // 游戏结束
-  LEVEL_COMPLETE = 'level_complete' // 关卡完成
+  LEVEL_COMPLETE = 'level_complete', // 关卡完成
 }
 
 /**
@@ -27,6 +27,7 @@ export interface IGameContext {
   eventManager: EventManager;
   isInputEnabled: boolean;
   setInputEnabled: (enabled: boolean) => void;
+  specialEnabled: boolean; // 是否允许生成特殊道具
 }
 
 /**

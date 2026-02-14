@@ -13,8 +13,8 @@ import { SpecialTileType, type Position, TileType } from './types/tile';
  * 匹配检测配置
  */
 export interface MatchEngineConfig {
-  minMatchCount: number;  // 最小匹配数量（默认3）
-  maxMatchCount: number;  // 最大匹配数量（默认5）
+  minMatchCount: number; // 最小匹配数量（默认3）
+  maxMatchCount: number; // 最大匹配数量（默认5）
 }
 
 /**
@@ -40,7 +40,7 @@ export class Match3Engine {
     this.board = board;
     this.config = {
       minMatchCount: config.minMatchCount ?? 3,
-      maxMatchCount: config.maxMatchCount ?? 5
+      maxMatchCount: config.maxMatchCount ?? 5,
     };
 
     // 初始化策略
@@ -50,11 +50,21 @@ export class Match3Engine {
 
   /**
    * 注册默认匹配策略
+   *
+   * 策略映射：
+   * - 3连 -> NormalMatchStrategy (基础消除)
+   * - 4连 -> 默认使用 NormalMatchStrategy，但在 processMatch 中会根据形状判断是否使用 LTMatchStrategy
+   * - 5连 -> FiveMatchStrategy (彩虹炸弹)
+   *
+   * 注意：4连有两种情况：
+   * 1. 直线4连 -> 火焰宝石 (BOMB)
+   * 2. L/T型4连 -> 闪电宝石 (LIGHTNING)
+   * 这需要在 processMatch 中根据形状判断
    */
   private registerDefaultStrategies(): void {
     this.strategies.set(3, new NormalMatchStrategy());
-    this.strategies.set(4, new NormalMatchStrategy()); // 4连也使用普通策略，但分数更高
-    this.strategies.set(4, new LTMatchStrategy());     // L/T型4连
+    this.strategies.set(4, new NormalMatchStrategy()); // 4连直线默认使用普通策略
+    // LTMatchStrategy 在 processMatch 中根据形状动态选择
     this.strategies.set(5, new FiveMatchStrategy());
   }
 
@@ -67,35 +77,55 @@ export class Match3Engine {
 
   /**
    * 查找所有匹配
+   *
+   * 匹配优先级（基于Candy Crush经验）：
+   * 1. LT/T/L形状（4个棋子2x2）- 优先级最高（可能生成闪电宝石）
+   * 2. 纵向匹配
+   * 3. 横向匹配
+   *
+   * 这个顺序确保特殊形状不会被普通匹配提前消耗
    */
   public findMatches(): MatchResult[] {
     const matches: MatchResult[] = [];
     const matchedTileIds = new Set<string>();
 
-    // 查找横向匹配
-    const horizontalMatches = this.findHorizontalMatches();
-    for (const match of horizontalMatches) {
+    // 【优先级1】LT/L 型匹配（2x2 区域内的 4 子形）
+    // 优先处理，避免被横向/纵向匹配优先消耗棋子
+    const ltMatches = this.findLTMatches();
+    for (const match of ltMatches) {
       // 避免重复添加已匹配的棋子
-      const newMatch = match.filter(tile => !matchedTileIds.has(tile.id));
+      const newMatch = match.filter((tile) => !matchedTileIds.has(tile.id));
       if (newMatch.length >= this.config.minMatchCount) {
         const result = this.processMatch(newMatch);
         if (result) {
           matches.push(result);
-          newMatch.forEach(tile => matchedTileIds.add(tile.id));
+          newMatch.forEach((tile) => matchedTileIds.add(tile.id));
         }
       }
     }
 
-    // 查找纵向匹配
+    // 【优先级2】纵向匹配
     const verticalMatches = this.findVerticalMatches();
     for (const match of verticalMatches) {
-      // 避免重复添加已匹配的棋子
-      const newMatch = match.filter(tile => !matchedTileIds.has(tile.id));
+      const newMatch = match.filter((tile) => !matchedTileIds.has(tile.id));
       if (newMatch.length >= this.config.minMatchCount) {
         const result = this.processMatch(newMatch);
         if (result) {
           matches.push(result);
-          newMatch.forEach(tile => matchedTileIds.add(tile.id));
+          newMatch.forEach((tile) => matchedTileIds.add(tile.id));
+        }
+      }
+    }
+
+    // 【优先级3】横向匹配
+    const horizontalMatches = this.findHorizontalMatches();
+    for (const match of horizontalMatches) {
+      const newMatch = match.filter((tile) => !matchedTileIds.has(tile.id));
+      if (newMatch.length >= this.config.minMatchCount) {
+        const result = this.processMatch(newMatch);
+        if (result) {
+          matches.push(result);
+          newMatch.forEach((tile) => matchedTileIds.add(tile.id));
         }
       }
     }
@@ -188,7 +218,48 @@ export class Match3Engine {
   }
 
   /**
+   * 查找 2x2 LT/T 型匹配（4 个相同棋子形成L型或T型）
+   *
+   * 检测所有可能的2x2同色组合：
+   * - L型：一行2个 + 下方或上方1个
+   * - T型：一列2个 + 左侧或右侧1个
+   * - 2x2方块：4个相同棋子（会被横向/纵向优先检测）
+   */
+  private findLTMatches(): Tile[][] {
+    const matches: Tile[][] = [];
+    const size = this.board.getSize();
+
+    for (let row = 0; row < size.rows - 1; row++) {
+      for (let col = 0; col < size.cols - 1; col++) {
+        // 获取2x2区域的4个位置
+        const a = this.board.getTile(row, col);
+        const b = this.board.getTile(row, col + 1);
+        const c = this.board.getTile(row + 1, col);
+        const d = this.board.getTile(row + 1, col + 1);
+
+        // 必须所有4个位置都有非空、非障碍物棋子
+        if (!a || !b || !c || !d) continue;
+        if (a.isObstacle || b.isObstacle || c.isObstacle || d.isObstacle) continue;
+
+        // 必须所有4个棋子类型相同
+        if (a.type === b.type && a.type === c.type && a.type === d.type) {
+          matches.push([a, b, c, d]);
+        }
+      }
+    }
+
+    return matches;
+  }
+
+  /**
    * 处理匹配，生成匹配结果
+   *
+   * 策略选择逻辑：
+   * 1. 根据 tiles 数量获取基础策略
+   * 2. 对于4连匹配，额外检查是否为 L/T 形状
+   *    - L/T 形状（2x2区域4个同色）-> LTMatchStrategy -> 闪电宝石
+   *    - 直线4连 -> NormalMatchStrategy -> 火焰宝石
+   * 3. 如果策略不匹配，尝试降级到其他策略
    */
   private processMatch(tiles: Tile[]): MatchResult | null {
     if (tiles.length < this.config.minMatchCount) {
@@ -198,16 +269,79 @@ export class Match3Engine {
     // 获取中心棋子
     const centerTile = this.findCenterTile(tiles);
 
-    // 根据匹配数量选择策略
-    const strategy = this.strategies.get(tiles.length);
+    // 根据匹配数量选择基础策略
+    let strategy = this.strategies.get(tiles.length);
 
-    if (strategy && strategy.canMatch(tiles)) {
-      return strategy.execute(tiles, centerTile);
+    // 特殊处理4连：检查是否为 L/T 形状
+    if (tiles.length === 4 && strategy instanceof NormalMatchStrategy) {
+      // 检查是否为 L/T 形状（2x2区域内4个同色棋子）
+      if (this.isLTShape(tiles)) {
+        strategy = new LTMatchStrategy();
+      }
     }
 
-    // 默认使用普通匹配策略
-    const defaultStrategy = new NormalMatchStrategy();
-    return defaultStrategy.execute(tiles, centerTile);
+    // 如果没有精确匹配的策略，使用最接近的
+    if (!strategy || !strategy.canMatch(tiles)) {
+      // 对于 >5 连，使用 FiveMatchStrategy（最高级策略）
+      // 对于 3-5 连，尝试找到可用的策略
+      if (tiles.length >= 5) {
+        strategy = this.strategies.get(5);
+      } else if (tiles.length >= 4) {
+        strategy = this.strategies.get(4);
+        // 4连再次检查 L/T 形状
+        if (strategy && !strategy.canMatch(tiles) && this.isLTShape(tiles)) {
+          strategy = new LTMatchStrategy();
+        }
+      } else {
+        strategy = this.strategies.get(3);
+      }
+    }
+
+    // 如果仍然没有策略，使用默认的 NormalMatchStrategy
+    if (!strategy || !strategy.canMatch(tiles)) {
+      strategy = new NormalMatchStrategy();
+    }
+
+    return strategy.execute(tiles, centerTile);
+  }
+
+  /**
+   * 检查4个棋子是否形成 L/T 形状
+   * L/T 形状定义：4个同色棋子占据2x2区域的4个角
+   */
+  private isLTShape(tiles: Tile[]): boolean {
+    if (tiles.length !== 4) return false;
+
+    // 收集所有行和列
+    const rows = new Set(tiles.map((t) => t.row));
+    const cols = new Set(tiles.map((t) => t.col));
+
+    // L/T 形状应该有2行2列（形成一个2x2区域）
+    if (rows.size !== 2 || cols.size !== 2) {
+      return false;
+    }
+
+    // 检查是否4个棋子都在2x2区域内
+    const rowArray = Array.from(rows).sort((a, b) => a - b);
+    const colArray = Array.from(cols).sort((a, b) => a - b);
+
+    // 验证行和列是连续的
+    if (rowArray[1] - rowArray[0] !== 1 || colArray[1] - colArray[0] !== 1) {
+      return false;
+    }
+
+    // 所有4个棋子应该在2x2区域的4个角
+    let cornerCount = 0;
+    for (const tile of tiles) {
+      if (
+        (tile.row === rowArray[0] || tile.row === rowArray[1]) &&
+        (tile.col === colArray[0] || tile.col === colArray[1])
+      ) {
+        cornerCount++;
+      }
+    }
+
+    return cornerCount === 4;
   }
 
   /**
@@ -276,7 +410,7 @@ export class Match3Engine {
       if (match.specialCreated && match.specialPosition) {
         specialTiles.push({
           type: match.specialCreated,
-          position: match.specialPosition
+          position: match.specialPosition,
         });
       }
     }
@@ -285,7 +419,7 @@ export class Match3Engine {
       success: true,
       matches,
       score: totalScore,
-      specialTiles
+      specialTiles,
     };
   }
 
@@ -380,7 +514,7 @@ export class Match3Engine {
     newTiles: Tile[];
   } {
     const falling = this.board.applyGravity();
-    const newTiles = this.board.fillEmptySpaces();
+    const newTiles = this.board.fillTopEmptySpaces();
 
     return { falling, newTiles };
   }
@@ -435,7 +569,8 @@ export class Match3Engine {
 
     // 消除整列（避免重复添加中心点）
     for (let r = 0; r < size.rows; r++) {
-      if (r !== row) { // 避免重复消除中心点
+      if (r !== row) {
+        // 避免重复消除中心点
         const tile = this.board.getTile(r, col);
         if (tile && !tile.isObstacle) {
           eliminatedTiles.push(tile);
@@ -540,10 +675,7 @@ export class Match3Engine {
    * @param specialType 特殊道具类型
    * @returns 计算后的分数
    */
-  private calculateSpecialEliminationScore(
-    tiles: Tile[],
-    specialType: SpecialTileType
-  ): number {
+  private calculateSpecialEliminationScore(tiles: Tile[], specialType: SpecialTileType): number {
     if (tiles.length === 0) return 0;
 
     // 基础分数：每个 Tile 10分
@@ -593,7 +725,7 @@ export class Match3Engine {
       [SpecialTileType.LIGHTNING, SpecialTileType.LIGHTNING],
       [SpecialTileType.RAINBOW, SpecialTileType.BOMB],
       [SpecialTileType.RAINBOW, SpecialTileType.LIGHTNING],
-      [SpecialTileType.RAINBOW, SpecialTileType.RAINBOW]
+      [SpecialTileType.RAINBOW, SpecialTileType.RAINBOW],
     ];
 
     return validCombinations.some(
@@ -718,8 +850,14 @@ export class Match3Engine {
 
     // 十字延伸（更远距离）
     const crossDirections = [
-      { row: -2, col: 0 }, { row: 2, col: 0 }, { row: 0, col: -2 }, { row: 0, col: 2 },
-      { row: -3, col: 0 }, { row: 3, col: 0 }, { row: 0, col: -3 }, { row: 0, col: 3 }
+      { row: -2, col: 0 },
+      { row: 2, col: 0 },
+      { row: 0, col: -2 },
+      { row: 0, col: 2 },
+      { row: -3, col: 0 },
+      { row: 3, col: 0 },
+      { row: 0, col: -3 },
+      { row: 0, col: 3 },
     ];
 
     for (const dir of crossDirections) {
@@ -748,12 +886,12 @@ export class Match3Engine {
 
     // 中心行及上下行
     const rowsToClear = [centerRow - 1, centerRow, centerRow + 1].filter(
-      r => r >= 0 && r < size.rows
+      (r) => r >= 0 && r < size.rows
     );
 
     // 中心列及左右列
     const colsToClear = [centerCol - 1, centerCol, centerCol + 1].filter(
-      c => c >= 0 && c < size.cols
+      (c) => c >= 0 && c < size.cols
     );
 
     // 清除行
@@ -771,7 +909,8 @@ export class Match3Engine {
     // 清除列（避免重复）
     for (const col of colsToClear) {
       for (let row = 0; row < size.rows; row++) {
-        if (!rowsToClear.includes(row)) { // 避免重复清除
+        if (!rowsToClear.includes(row)) {
+          // 避免重复清除
           const tile = this.board.getTile(row, col);
           if (tile && !tile.isObstacle && !eliminatedIds.has(tile.id)) {
             eliminatedTiles.push(tile);
@@ -813,7 +952,7 @@ export class Match3Engine {
                 const nearbyTile = this.board.getTile(r, c);
                 if (nearbyTile && !nearbyTile.isObstacle) {
                   // 检查是否已添加
-                  if (!eliminatedTiles.some(t => t.id === nearbyTile.id)) {
+                  if (!eliminatedTiles.some((t) => t.id === nearbyTile.id)) {
                     eliminatedTiles.push(nearbyTile);
                     this.board.removeTile(r, c);
                   }
@@ -864,7 +1003,8 @@ export class Match3Engine {
 
           // 列
           for (let r = 0; r < size.rows; r++) {
-            if (r !== row) { // 避免重复
+            if (r !== row) {
+              // 避免重复
               const colTile = this.board.getTile(r, col);
               if (colTile && !colTile.isObstacle && !eliminatedIds.has(colTile.id)) {
                 eliminatedTiles.push(colTile);

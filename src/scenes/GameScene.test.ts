@@ -170,38 +170,45 @@ describe('GameScene', () => {
       expect(eventReceived).toBe(true);
     });
 
-    it('should emit SWAP_COMPLETE event after swap animation', async () => {
+    it('should emit SWAP_ANIMATION_COMPLETE event after swap animation', async () => {
       return new Promise<void>((resolve) => {
-        mockEventManager.on(GameEvents.SWAP_COMPLETE, (data: { success: boolean }) => {
-          expect(data.success).toBe(true);
+        mockEventManager.on(GameEvents.SWAP_ANIMATION_COMPLETE, () => {
           resolve();
         });
 
         // 注意：实际动画测试需要在真实 Phaser 环境中运行
         // 这里只是验证事件系统可以正常工作
-        mockEventManager.emit(GameEvents.SWAP_COMPLETE, { success: true });
+        mockEventManager.emit(GameEvents.SWAP_ANIMATION_COMPLETE, {});
       });
     });
 
-    it('should emit ELIMINATE_COMPLETE event after elimination', async () => {
+    it('should emit ELIMINATE_ANIMATION_COMPLETE event after elimination', async () => {
       return new Promise<void>((resolve) => {
-        mockEventManager.on(GameEvents.ELIMINATE_COMPLETE, (data: { positions: unknown[] }) => {
-          expect(data.positions).toBeDefined();
-          resolve();
-        });
+        mockEventManager.on(
+          GameEvents.ELIMINATE_ANIMATION_COMPLETE,
+          (data: { positions: unknown[] }) => {
+            expect(data.positions).toBeDefined();
+            resolve();
+          }
+        );
 
-        mockEventManager.emit(GameEvents.ELIMINATE_COMPLETE, { positions: [{ row: 0, col: 0 }] });
+        mockEventManager.emit(GameEvents.ELIMINATE_ANIMATION_COMPLETE, {
+          positions: [{ row: 0, col: 0 }],
+        });
       });
     });
 
-    it('should emit FALL_COMPLETE event after falling', async () => {
+    it('should emit FALL_ANIMATION_COMPLETE event after falling', async () => {
       return new Promise<void>((resolve) => {
-        mockEventManager.on(GameEvents.FALL_COMPLETE, (data: { movements: unknown[] }) => {
-          expect(data.movements).toBeDefined();
-          resolve();
-        });
+        mockEventManager.on(
+          GameEvents.FALL_ANIMATION_COMPLETE,
+          (data: { movements: unknown[] }) => {
+            expect(data.movements).toBeDefined();
+            resolve();
+          }
+        );
 
-        mockEventManager.emit(GameEvents.FALL_COMPLETE, { movements: [] });
+        mockEventManager.emit(GameEvents.FALL_ANIMATION_COMPLETE, { movements: [] });
       });
     });
   });

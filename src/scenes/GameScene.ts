@@ -221,33 +221,40 @@ export class GameScene extends Phaser.Scene {
       this.initializeBoard();
     });
 
-    // 监听棋子交换事件
+    // 监听棋子交换事件（由IdleState发出）
     this.eventManager.on(
       GameEvents.TILE_SWAPPED,
       (data: { tile1: Position; tile2: Position; isValid: boolean }) => {
-        this.animateSwap(data.tile1, data.tile2, data.isValid);
+        // 总是播放交换动画（无论是否有效）
+        this.animateSwap(data.tile1, data.tile2);
       }
     );
 
-    // 监听棋子匹配事件
+    // 监听交换取消事件（无效交换时触发）
+    this.eventManager.on(GameEvents.SWAP_CANCELLED, () => {
+      console.log('[GameScene] Swap cancelled, will swap back tiles');
+      // 注意：交换回来已经在逻辑层执行，这里只需要播放动画
+      // 由于GameStateMachine已经立即执行了swapTiles()恢复数据，
+      // 我们无法知道原来的位置，所以这个事件主要用于日志记录
+      // 实际的"交换回来"动画可以在这里实现，但需要额外数据传递
+    });
+
+    // 监听棋子匹配事件 - 播放消除动画（纯视觉效果）
     this.eventManager.on(
       GameEvents.TILE_MATCHED,
-      (data: { matchedTiles: Array<{ row: number; col: number }> }) => {
-        console.log(
-          `[GameScene] TILE_MATCHED received with ${data.matchedTiles?.length || 0} tiles`
-        );
-        if (data.matchedTiles && data.matchedTiles.length > 0) {
-          this.animateElimination(data.matchedTiles);
+      (data: { positions: Array<{ row: number; col: number }> }) => {
+        console.log(`[GameScene] TILE_MATCHED received with ${data.positions?.length || 0} tiles`);
+        if (data.positions && data.positions.length > 0) {
+          this.animateElimination(data.positions);
         }
       }
     );
 
-    // 监听重力下落事件
+    // 监听重力下落事件 - 播放下落动画（纯视觉效果）
     this.eventManager.on(
       GameEvents.TILE_FALLING,
       (data: {
-        fallingTiles?: Array<{
-          tileId: string;
+        fallingTiles: Array<{
           from: { row: number; col: number };
           to: { row: number; col: number };
         }>;
@@ -255,28 +262,20 @@ export class GameScene extends Phaser.Scene {
         console.log(
           `[GameScene] TILE_FALLING received with ${data.fallingTiles?.length || 0} tiles`
         );
-        if (data.fallingTiles && data.fallingTiles.length > 0) {
-          // 转换数据格式
-          const movements = data.fallingTiles
-            .map((info) => ({
-              from: info.from,
-              to: info.to,
-              tile: this.gameManager.getBoard()?.getTile(info.to.row, info.to.col),
-            }))
-            .filter((m) => m.tile !== null) as Array<{ from: Position; to: Position; tile: Tile }>;
-
-          if (movements.length > 0) {
-            this.animateFalling(movements);
-          }
-        }
+        // 即使没有下落棋子，也要调用 animateFalling 以发送完成事件
+        this.animateFalling(data.fallingTiles || []);
       }
     );
 
     // 监听新棋子生成事件
+    // 注意：现在新棋子的下落动画已合并到 TILE_FALLING 事件中
+    // TILE_CREATED 只用于创建精灵，不触发单独动画
     this.eventManager.on(
       GameEvents.TILE_CREATED,
       (data: { tiles: Array<{ position: Position; tile: Tile }> }) => {
-        this.createNewTiles(data.tiles);
+        console.log(`[GameScene] TILE_CREATED received with ${data.tiles?.length || 0} tiles`);
+        // 只创建精灵，不播放动画（动画在 TILE_FALLING 中统一处理）
+        this.createNewTileSprites(data.tiles || []);
       }
     );
 
@@ -414,9 +413,13 @@ export class GameScene extends Phaser.Scene {
    * 播放交换动画
    * @param pos1 - 第一个棋子位置
    * @param pos2 - 第二个棋子位置
-   * @param isValid - 交换是否有效（会形成匹配）
+   *
+   * 新设计：
+   * - 只播放交换动画，不判断有效性
+   * - 动画完成后只更新精灵映射
+   * - 不发出任何事件（动画独立于逻辑）
    */
-  private animateSwap(pos1: Position, pos2: Position, isValid: boolean): void {
+  private animateSwap(pos1: Position, pos2: Position): void {
     this.isAnimating = true;
 
     const key1 = `${pos1.row},${pos1.col}`;
@@ -426,7 +429,6 @@ export class GameScene extends Phaser.Scene {
 
     if (!sprite1 || !sprite2) {
       this.isAnimating = false;
-      this.eventManager.emit(GameEvents.SWAP_COMPLETE, { success: false });
       return;
     }
 
@@ -452,46 +454,13 @@ export class GameScene extends Phaser.Scene {
 
     // 动画完成后处理
     tween1.on('complete', () => {
-      if (!isValid) {
-        // 交换无效，交换回来
-        this.animateSwapBack(sprite1, sprite2, screen1, screen2);
-      } else {
-        // 交换有效，更新精灵映射
-        this.tileSprites.set(key1, sprite2);
-        this.tileSprites.set(key2, sprite1);
-        this.isAnimating = false;
-        this.eventManager.emit(GameEvents.SWAP_COMPLETE, { success: true });
-      }
-    });
-  }
+      // 更新精灵映射
+      this.tileSprites.set(key1, sprite2);
+      this.tileSprites.set(key2, sprite1);
+      this.isAnimating = false;
 
-  /**
-   * 交换回来（无效交换时）
-   */
-  private animateSwapBack(
-    sprite1: Phaser.GameObjects.Sprite,
-    sprite2: Phaser.GameObjects.Sprite,
-    pos1: { x: number; y: number },
-    pos2: { x: number; y: number }
-  ): void {
-    this.tweens.add({
-      targets: sprite1,
-      x: pos1.x,
-      y: pos1.y,
-      duration: this.animConfig.swapDuration,
-      ease: 'Power2',
-    });
-
-    this.tweens.add({
-      targets: sprite2,
-      x: pos2.x,
-      y: pos2.y,
-      duration: this.animConfig.swapDuration,
-      ease: 'Power2',
-      onComplete: () => {
-        this.isAnimating = false;
-        this.eventManager.emit(GameEvents.SWAP_COMPLETE, { success: false });
-      },
+      // 发出动画完成事件（供其他可能的需求使用，但不影响状态机）
+      this.eventManager.emit(GameEvents.SWAP_ANIMATION_COMPLETE, {});
     });
   }
 
@@ -508,6 +477,13 @@ export class GameScene extends Phaser.Scene {
     const totalCount = positions.length;
 
     console.log(`[GameScene] Playing elimination animation for ${totalCount} tiles`);
+
+    // 如果没有要消除的棋子，直接发送完成事件
+    if (totalCount === 0) {
+      this.isAnimating = false;
+      this.eventManager.emit(GameEvents.ELIMINATE_ANIMATION_COMPLETE, {});
+      return;
+    }
 
     for (const position of positions) {
       const key = `${position.row},${position.col}`;
@@ -530,6 +506,8 @@ export class GameScene extends Phaser.Scene {
             if (completedCount === totalCount) {
               console.log('[GameScene] Elimination animation complete');
               this.isAnimating = false;
+              // 发出消除动画完成事件，通知状态机继续
+              this.eventManager.emit(GameEvents.ELIMINATE_ANIMATION_COMPLETE, {});
             }
           },
         });
@@ -537,6 +515,8 @@ export class GameScene extends Phaser.Scene {
         completedCount++;
         if (completedCount === totalCount) {
           this.isAnimating = false;
+          // 发出消除动画完成事件，通知状态机继续
+          this.eventManager.emit(GameEvents.ELIMINATE_ANIMATION_COMPLETE, {});
         }
       }
     }
@@ -545,32 +525,50 @@ export class GameScene extends Phaser.Scene {
   // ==================== 步骤76: 下落动画 ====================
 
   /**
-   * 播放下落动画
-   * @param movements - 棋子移动数组
+   * 播放下落动画（纯视觉效果）
+   * 统一处理现有棋子下落和新棋子从屏幕外下落
+   * @param movements - 棋子移动数组（from.row < 0 表示从屏幕外下落）
    */
-  private animateFalling(movements: Array<{ from: Position; to: Position; tile: Tile }>): void {
+  private animateFalling(
+    movements: Array<{ from: { row: number; col: number }; to: { row: number; col: number } }>
+  ): void {
     this.isAnimating = true;
 
     let completedCount = 0;
     const totalCount = movements.length;
 
-    // 如果没有移动的棋子，直接触发完成事件
+    // 如果没有移动的棋子，直接完成并发送事件
     if (totalCount === 0) {
-      this.onFallingComplete(movements);
+      this.isAnimating = false;
+      this.eventManager.emit(GameEvents.FALL_ANIMATION_COMPLETE, {});
       return;
     }
 
     for (const movement of movements) {
       const fromKey = `${movement.from.row},${movement.from.col}`;
       const toKey = `${movement.to.row},${movement.to.col}`;
-      const sprite = this.tileSprites.get(fromKey);
+
+      // 尝试查找精灵
+      let sprite = this.tileSprites.get(fromKey);
+
+      // 如果没找到且是从屏幕外下落（新棋子），尝试查找目标位置的精灵
+      if (!sprite && movement.from.row < 0) {
+        sprite = this.tileSprites.get(toKey);
+        // 如果找到，从屏幕外位置开始下落
+        if (sprite) {
+          const screenPos = this.boardToScreen(movement.to.row, movement.to.col);
+          sprite.setPosition(screenPos.x, screenPos.y - 200);
+        }
+      }
 
       if (sprite) {
         const targetPos = this.boardToScreen(movement.to.row, movement.to.col);
 
         // 计算下落距离，用于动态调整时长
+        // 新棋子（from.row < 0）使用更大的基础时长
+        const baseDuration = movement.from.row < 0 ? 400 : 200;
         const distance = Math.abs(movement.to.row - movement.from.row);
-        const duration = Math.min(this.animConfig.fallDuration, 200 + distance * 100);
+        const duration = Math.min(this.animConfig.fallDuration, baseDuration + distance * 100);
 
         // 下落动画（带重力效果）
         this.tweens.add({
@@ -586,35 +584,29 @@ export class GameScene extends Phaser.Scene {
 
             completedCount++;
             if (completedCount === totalCount) {
-              this.onFallingComplete(movements);
+              this.isAnimating = false;
+              this.eventManager.emit(GameEvents.FALL_ANIMATION_COMPLETE, {});
             }
           },
         });
       } else {
         completedCount++;
         if (completedCount === totalCount) {
-          this.onFallingComplete(movements);
+          this.isAnimating = false;
+          this.eventManager.emit(GameEvents.FALL_ANIMATION_COMPLETE, {});
         }
       }
     }
   }
 
   /**
-   * 下落动画完成回调
+   * 创建新棋子精灵（仅创建，不播放动画）
+   * 用于 TILE_CREATED 事件，新棋子的下落动画已合并到 TILE_FALLING
    */
-  private onFallingComplete(movements: Array<{ from: Position; to: Position; tile: Tile }>): void {
-    console.log('[GameScene] Falling animation complete');
+  private createNewTileSprites(tiles: Array<{ position: Position; tile: Tile }>): void {
+    // 为每列计算新棋子的起始位置
+    const colNewTileIndices = new Map<number, number>();
 
-    // 发出下落完成事件
-    this.isAnimating = false;
-    this.eventManager.emit(GameEvents.FALL_COMPLETE, { movements });
-    console.log('[GameScene] FALL_COMPLETE emitted');
-  }
-
-  /**
-   * 创建新棋子（填充空位）
-   */
-  private createNewTiles(tiles: Array<{ position: Position; tile: Tile }>): void {
     for (const { position, tile } of tiles) {
       const screenPos = this.boardToScreen(position.row, position.col);
       const textureKey = this.getTextureKey(tile);
@@ -622,21 +614,24 @@ export class GameScene extends Phaser.Scene {
       // 从对象池获取精灵
       const sprite = this.tilePool.get(textureKey);
       if (sprite) {
-        sprite.setPosition(screenPos.x, screenPos.y - 200); // 从上方开始
+        // 计算该列这是第几个新棋子（用于确定从屏幕外的哪个位置开始）
+        const col = position.col;
+        let index = colNewTileIndices.get(col) || 0;
+        index++;
+        colNewTileIndices.set(col, index);
+
+        // 初始位置在屏幕外上方（将在 TILE_FALLING 动画中下落到正确位置）
+        // 每个新棋子根据index错开起始高度
+        const startY = screenPos.y - 200 - index * 100;
+        sprite.setPosition(screenPos.x, startY);
         sprite.setScale(1);
         sprite.setAlpha(1);
         sprite.clearTint();
 
-        // 下落进入棋盘动画
-        this.tweens.add({
-          targets: sprite,
-          y: screenPos.y,
-          duration: this.animConfig.fallDuration,
-          ease: 'Bounce.easeOut',
-        });
-
-        const key = `${position.row},${position.col}`;
-        this.tileSprites.set(key, sprite);
+        // 使用"屏幕外起始位置"作为 key，这样 animateFalling 能找到它
+        const fromRow = -(colNewTileIndices.get(col) || 1);
+        const fromKey = `${fromRow},${col}`;
+        this.tileSprites.set(fromKey, sprite);
       }
     }
   }

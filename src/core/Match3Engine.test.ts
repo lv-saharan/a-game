@@ -55,6 +55,21 @@ describe('Match3Engine', () => {
       expect(matches.length).toBeGreaterThanOrEqual(1);
     });
 
+    it('应该检测到 LT/T 型 2x2 匹配（4个同色棋子构成2x2方块）', () => {
+      // 清空并设置一个 2x2 的同色块
+      board.clear();
+      board.setTile(0, 0, new Tile('t1', 0, 0, TileType.RED, 'gem_red'));
+      board.setTile(0, 1, new Tile('t2', 0, 1, TileType.RED, 'gem_red'));
+      board.setTile(1, 0, new Tile('t3', 1, 0, TileType.RED, 'gem_red'));
+      board.setTile(1, 1, new Tile('t4', 1, 1, TileType.RED, 'gem_red'));
+
+      const matches = engine.findMatches();
+      expect(matches.length).toBeGreaterThanOrEqual(1);
+      const lt = matches.find((m) => m.matchType === 'lt');
+      expect(lt).toBeTruthy();
+      expect(lt?.matchedTiles.length).toBe(4);
+    });
+
     it('不应该检测到不连续的匹配', () => {
       // 设置不连续的同色棋子
       board.setTile(0, 0, new Tile('t1', 0, 0, TileType.RED, 'gem_red'));
@@ -283,7 +298,7 @@ describe('Match3Engine', () => {
 
         // 障碍物不应该被消除
         expect(board.getTile(3, 3)).not.toBeNull();
-        expect(eliminated.some(t => t.id === 'obs')).toBe(false);
+        expect(eliminated.some((t) => t.id === 'obs')).toBe(false);
       });
     });
 
@@ -296,7 +311,8 @@ describe('Match3Engine', () => {
           board.setTile(3, i, new Tile(`row_${i}`, 3, i, TileType.RED, 'gem_red'));
         }
         for (let i = 0; i < size.rows; i++) {
-          if (i !== 3) { // 避免重复设置中心点
+          if (i !== 3) {
+            // 避免重复设置中心点
             board.setTile(i, 3, new Tile(`col_${i}`, i, 3, TileType.BLUE, 'gem_blue'));
           }
         }
@@ -329,7 +345,7 @@ describe('Match3Engine', () => {
 
         // 障碍物不应该被消除
         expect(board.getTile(3, 3)).not.toBeNull();
-        expect(eliminated.some(t => t.id === 'obs')).toBe(false);
+        expect(eliminated.some((t) => t.id === 'obs')).toBe(false);
       });
     });
 
@@ -372,7 +388,7 @@ describe('Match3Engine', () => {
 
         // 障碍物不应该被消除
         expect(board.getTile(1, 1)).not.toBeNull();
-        expect(eliminated.some(t => t.id === 'obs')).toBe(false);
+        expect(eliminated.some((t) => t.id === 'obs')).toBe(false);
       });
     });
 

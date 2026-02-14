@@ -89,3 +89,6 @@ coverage/
 *.bak
 *.orig
 *.rej
+
+# Ignore accidental Windows device filename
+nul

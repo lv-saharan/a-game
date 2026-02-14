@@ -21,19 +21,19 @@ import { GoalType } from '../data/types/level';
  * 游戏状态枚举
  */
 export enum GameStatus {
-  IDLE = 'idle',           // 空闲状态
-  PLAYING = 'playing',     // 游戏进行中
-  PAUSED = 'paused',       // 游戏暂停
+  IDLE = 'idle', // 空闲状态
+  PLAYING = 'playing', // 游戏进行中
+  PAUSED = 'paused', // 游戏暂停
   LEVEL_COMPLETE = 'level_complete', // 关卡完成
-  LEVEL_FAILED = 'level_failed',     // 关卡失败
+  LEVEL_FAILED = 'level_failed', // 关卡失败
 }
 
 /**
  * 游戏配置接口
  */
 export interface GameConfig {
-  maxUndoSteps: number;     // 最大撤销步数
-  autoSave: boolean;        // 是否自动保存
+  maxUndoSteps: number; // 最大撤销步数
+  autoSave: boolean; // 是否自动保存
 }
 
 /**
@@ -46,6 +46,10 @@ export interface CurrentLevelState {
   maxMoves: number;
   board: Board | null;
   engine: Match3Engine | null;
+  // 收集的棋子数量（按类型统计）
+  collectedTiles: Map<string, number>;
+  // 清除的障碍物数量
+  obstaclesCleared: number;
 }
 
 /**
@@ -80,6 +84,8 @@ export class GameManager {
     maxMoves: 0,
     board: null,
     engine: null,
+    collectedTiles: new Map(),
+    obstaclesCleared: 0,
   };
 
   // 游戏配置
@@ -168,12 +174,42 @@ export class GameManager {
     this.unsubscribeFunctions.push(unsubLevelFailed);
 
     // 监听步数消耗事件（棋子交换后）
-    const unsubTileSwapped = this.eventManager.on(GameEvents.TILE_SWAPPED, (data: { isValid: boolean }) => {
-      if (data.isValid && this.gameStatus === GameStatus.PLAYING) {
-        this.consumeMove();
+    const unsubTileSwapped = this.eventManager.on(
+      GameEvents.TILE_SWAPPED,
+      (data: { isValid: boolean }) => {
+        if (data.isValid && this.gameStatus === GameStatus.PLAYING) {
+          this.consumeMove();
+        }
+      }
+    );
+    this.unsubscribeFunctions.push(unsubTileSwapped);
+
+    // 监听棋子消除事件，追踪收集目标
+    const unsubTileMatched = this.eventManager.on(
+      GameEvents.TILE_MATCHED,
+      (data: {
+        positions: Array<{ row: number; col: number }>;
+        score: number;
+        collectedTiles?: Record<string, number>;
+      }) => {
+        if (this.gameStatus === GameStatus.PLAYING && data.collectedTiles) {
+          // 追踪收集的棋子类型
+          for (const [tileType, count] of Object.entries(data.collectedTiles)) {
+            const currentCount = this.currentLevel.collectedTiles.get(tileType) || 0;
+            this.currentLevel.collectedTiles.set(tileType, currentCount + count);
+          }
+        }
+      }
+    );
+    this.unsubscribeFunctions.push(unsubTileMatched);
+
+    // 监听障碍物清除事件
+    const unsubObstacleDestroyed = this.eventManager.on(GameEvents.OBSTACLE_DESTROYED, () => {
+      if (this.gameStatus === GameStatus.PLAYING) {
+        this.currentLevel.obstaclesCleared++;
       }
     });
-    this.unsubscribeFunctions.push(unsubTileSwapped);
+    this.unsubscribeFunctions.push(unsubObstacleDestroyed);
   }
 
   /**
@@ -282,13 +318,10 @@ export class GameManager {
     }
 
     // 创建棋盘
-    this.currentLevel.board = new Board(
-      levelConfig.boardSize.rows,
-      levelConfig.boardSize.cols
-    );
+    this.currentLevel.board = new Board(levelConfig.boardSize.rows, levelConfig.boardSize.cols);
 
-    // 填充初始棋子（必须在添加障碍物之前）
-    this.currentLevel.board.fill();
+    // 填充初始棋子（使用无初始匹配算法，必须在添加障碍物之前）
+    this.currentLevel.board.fillWithoutMatches();
 
     // 创建匹配引擎
     this.currentLevel.engine = new Match3Engine(this.currentLevel.board);
@@ -298,12 +331,7 @@ export class GameManager {
       for (const obstacle of levelConfig.obstacles) {
         // 将字符串类型转换为 ObstacleType 枚举
         const obstacleType = ObstacleType[obstacle.type.toUpperCase() as keyof typeof ObstacleType];
-        this.currentLevel.board.addObstacle(
-          obstacle.row,
-          obstacle.col,
-          obstacleType,
-          obstacle.hp
-        );
+        this.currentLevel.board.addObstacle(obstacle.row, obstacle.col, obstacleType, obstacle.hp);
       }
     }
 
@@ -313,6 +341,7 @@ export class GameManager {
         engine: this.currentLevel.engine,
         board: this.currentLevel.board,
         eventManager: this.eventManager,
+        specialEnabled: levelConfig.specialEnabled,
       });
       this.stateMachine.start();
     }
@@ -505,6 +534,8 @@ export class GameManager {
       maxMoves: 0,
       board: null,
       engine: null,
+      collectedTiles: new Map(),
+      obstaclesCleared: 0,
     };
 
     this.levelStartTime = 0;
@@ -518,6 +549,13 @@ export class GameManager {
   private consumeMove(): void {
     if (this.currentLevel.remainingMoves > 0) {
       this.currentLevel.remainingMoves--;
+
+      // 发出步数更新事件
+      this.eventManager.emit(GameEvents.MOVES_UPDATED, {
+        remainingMoves: this.currentLevel.remainingMoves,
+        maxMoves: this.currentLevel.maxMoves,
+        consumed: 1,
+      });
 
       // 检查步数是否用完
       if (this.currentLevel.remainingMoves === 0) {
@@ -544,12 +582,33 @@ export class GameManager {
     switch (goal.type) {
       case GoalType.SCORE:
         return this.scoreManager.isTargetReached();
+
       case GoalType.COLLECT:
-        // TODO: 实现收集目标检查
+        // 检查是否收集了足够的指定类型棋子
+        if (goal.tileType) {
+          const collected = this.currentLevel.collectedTiles.get(goal.tileType) || 0;
+          return collected >= goal.target;
+        }
         return false;
+
       case GoalType.CLEAR_OBSTACLE:
-        // TODO: 实现清除障碍目标检查
+        // 检查是否清除了足够的障碍物
+        // 目标可以指定特定类型或所有障碍物
+        if (this.currentLevel.board) {
+          if (goal.obstacleType) {
+            // 特定类型障碍物：检查该类型是否全部清除
+            const obstacles = this.currentLevel.board.getAllObstacles();
+            const remainingOfType = obstacles.filter(
+              (o) => o.type.toLowerCase() === goal.obstacleType!.toLowerCase() && !o.isDestroyed
+            );
+            return remainingOfType.length === 0;
+          } else {
+            // 所有障碍物：检查是否全部清除
+            return !this.currentLevel.board.hasActiveObstacles();
+          }
+        }
         return false;
+
       default:
         return false;
     }

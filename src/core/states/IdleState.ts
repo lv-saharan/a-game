@@ -28,7 +28,7 @@ export class IdleState extends BaseGameState {
     // 发送状态改变事件
     context.eventManager.emit(GameEvents.STATE_CHANGED, {
       previousState: null,
-      currentState: this.type
+      currentState: this.type,
     });
   }
 
@@ -60,7 +60,7 @@ export class IdleState extends BaseGameState {
         tileId: tile.id,
         row: tile.row,
         col: tile.col,
-        type: tile.type
+        type: tile.type,
       });
       return;
     }
@@ -71,7 +71,7 @@ export class IdleState extends BaseGameState {
       context.eventManager.emit(GameEvents.TILE_DESELECTED, {
         tileId: tile.id,
         row: tile.row,
-        col: tile.col
+        col: tile.col,
       });
       this.selectedTile = null;
       return;
@@ -89,16 +89,16 @@ export class IdleState extends BaseGameState {
         tile1: {
           tileId: previousSelected.id,
           row: previousSelected.row,
-          col: previousSelected.col
+          col: previousSelected.col,
         },
         tile2: {
           tileId: tile.id,
           row: tile.row,
-          col: tile.col
+          col: tile.col,
         },
-        isValid: true
+        isValid: true,
       });
-      // 注意：不要在这里发出 SWAP_COMPLETE，让状态机在确认交换有效后再发出
+      // 注意：不在这里发出SWAP_COMPLETE，由GameStateMachine发出逻辑事件
     } else {
       // 不相邻，切换到新选中的棋子
       this.selectedTile.deselect();
@@ -108,7 +108,7 @@ export class IdleState extends BaseGameState {
         tileId: tile.id,
         row: tile.row,
         col: tile.col,
-        type: tile.type
+        type: tile.type,
       });
     }
   }
@@ -129,7 +129,7 @@ export class IdleState extends BaseGameState {
       context.eventManager.emit(GameEvents.TILE_DESELECTED, {
         tileId: this.selectedTile.id,
         row: this.selectedTile.row,
-        col: this.selectedTile.col
+        col: this.selectedTile.col,
       });
       this.selectedTile = null;
     }

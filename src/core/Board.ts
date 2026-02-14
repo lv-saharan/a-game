@@ -13,8 +13,8 @@ export interface Obstacle {
   type: ObstacleType;
   row: number;
   col: number;
-  hp: number;           // 当前HP
-  maxHp: number;        // 最大HP
+  hp: number; // 当前HP
+  maxHp: number; // 最大HP
   isDestroyed: boolean;
 }
 
@@ -25,15 +25,15 @@ export interface Obstacle {
 export class Board {
   // 棋盘网格（二维数组）
   private grid: (Tile | null)[][];
-  
+
   // 棋盘尺寸
   private size: BoardSize;
-  
+
   // 棋子工厂
   private tileFactory: TileFactory;
 
   // 障碍物管理
-  private obstacles: Map<string, Obstacle>;  // key: "row,col"
+  private obstacles: Map<string, Obstacle>; // key: "row,col"
 
   /**
    * 构造函数
@@ -81,11 +81,11 @@ export class Board {
     if (!this.isValidPosition(row, col)) {
       throw new Error(`Invalid position: (${row}, ${col})`);
     }
-    
+
     if (tile) {
       tile.setPosition(row, col);
     }
-    
+
     this.grid[row][col] = tile;
   }
 
@@ -141,6 +141,7 @@ export class Board {
 
   /**
    * 填充棋盘（随机生成棋子）
+   * 注意：此方法可能产生初始匹配，建议使用 fillWithoutMatches() 进行游戏初始化
    */
   public fill(): void {
     for (let row = 0; row < this.size.rows; row++) {
@@ -153,74 +154,299 @@ export class Board {
   }
 
   /**
-   * 应用重力（上方棋子下落）- 标准算法实现
-   * 算法：对每列分段处理（障碍物将列分成多个区域），每段内棋子下落到底
+   * 填充棋盘并确保没有初始匹配
+   *
+   * 标准算法（基于 Candy Crush 最佳实践）：
+   * 逐个位置填充，每次放置前检查是否会形成匹配
+   * 如果会形成匹配，尝试其他类型
+   *
+   * 这种方法比"填充后修复"更可靠，因为：
+   * 1. 不会出现不可修复的匹配
+   * 2. 不需要复杂的重试逻辑
+   * 3. 保证100%无初始匹配（只要类型数>=3）
+   */
+  public fillWithoutMatches(): void {
+    this.clear();
+    const availableTypes = this.tileFactory.getAvailableTypes();
+
+    // 逐个位置填充
+    for (let row = 0; row < this.size.rows; row++) {
+      for (let col = 0; col < this.size.cols; col++) {
+        // 跳过障碍物位置
+        if (this.hasObstacle(row, col)) continue;
+
+        // 尝试所有类型，找到不会形成匹配的类型
+        let placed = false;
+
+        // 打乱类型顺序，增加随机性
+        const shuffledTypes = this.shuffleArray([...availableTypes]);
+
+        for (const type of shuffledTypes) {
+          // 临时放置
+          const tempTile = this.tileFactory.create(row, col, type);
+          this.grid[row][col] = tempTile;
+
+          // 检查是否会形成匹配（使用完整的匹配检测）
+          const matchCheck = this.checkMatchAt(row, col);
+          if (!matchCheck.hasMatch) {
+            placed = true;
+            break;
+          }
+
+          // 会形成匹配，移除临时放置
+          this.grid[row][col] = null;
+        }
+
+        // 如果所有类型都会形成匹配（理论上不会发生，因为类型数>=3）
+        // 使用最后尝试的类型
+        if (!placed) {
+          this.grid[row][col] = this.tileFactory.createRandom(row, col);
+        }
+      }
+    }
+
+    // 最终验证
+    const finalMatches = this.findAllMatches();
+    if (finalMatches.length > 0) {
+      console.warn(
+        `[Board] fillWithoutMatches: ${finalMatches.length} matches found after fill, regenerating...`
+      );
+      // 极少数情况下仍有匹配，递归重试
+      this.fillWithoutMatches();
+    }
+  }
+
+  /**
+   * 打乱数组（Fisher-Yates 算法）
+   */
+  private shuffleArray<T>(array: T[]): T[] {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  /**
+   * 查找所有匹配（用于后验证）
+   */
+  public findAllMatches(): Array<{
+    positions: Array<{ row: number; col: number }>;
+    type: string;
+  }> {
+    const matches: Array<{ positions: Array<{ row: number; col: number }>; type: string }> = [];
+    const visited = new Set<string>();
+
+    // 检查水平匹配
+    for (let row = 0; row < this.size.rows; row++) {
+      for (let col = 0; col < this.size.cols - 2; col++) {
+        const tile = this.grid[row][col];
+        if (!tile) continue;
+
+        const key = `${row},${col}`;
+        if (visited.has(key)) continue;
+
+        const matchPositions: Array<{ row: number; col: number }> = [{ row, col }];
+        let c = col + 1;
+
+        while (c < this.size.cols) {
+          const nextTile = this.grid[row][c];
+          if (nextTile && nextTile.type === tile.type) {
+            matchPositions.push({ row, col: c });
+            c++;
+          } else {
+            break;
+          }
+        }
+
+        if (matchPositions.length >= 3) {
+          for (const pos of matchPositions) {
+            visited.add(`${pos.row},${pos.col}`);
+          }
+          matches.push({ positions: matchPositions, type: tile.type });
+        }
+      }
+    }
+
+    // 检查垂直匹配
+    for (let col = 0; col < this.size.cols; col++) {
+      for (let row = 0; row < this.size.rows - 2; row++) {
+        const tile = this.grid[row][col];
+        if (!tile) continue;
+
+        const key = `${row},${col}`;
+        if (visited.has(key)) continue;
+
+        const matchPositions: Array<{ row: number; col: number }> = [{ row, col }];
+        let r = row + 1;
+
+        while (r < this.size.rows) {
+          const nextTile = this.grid[r][col];
+          if (nextTile && nextTile.type === tile.type) {
+            matchPositions.push({ row: r, col });
+            r++;
+          } else {
+            break;
+          }
+        }
+
+        if (matchPositions.length >= 3) {
+          for (const pos of matchPositions) {
+            visited.add(`${pos.row},${pos.col}`);
+          }
+          matches.push({ positions: matchPositions, type: tile.type });
+        }
+      }
+    }
+
+    return matches;
+  }
+
+  /**
+   * 检查指定位置是否参与匹配（包括2x2检测）
+   */
+  private checkMatchAt(row: number, col: number): { hasMatch: boolean; matchLength: number } {
+    const tile = this.grid[row][col];
+    if (!tile) {
+      return { hasMatch: false, matchLength: 0 };
+    }
+
+    // 检查水平方向
+    let horizontalCount = 1;
+    for (let c = col - 1; c >= 0 && this.grid[row][c]?.type === tile.type; c--) {
+      horizontalCount++;
+    }
+    for (let c = col + 1; c < this.size.cols && this.grid[row][c]?.type === tile.type; c++) {
+      horizontalCount++;
+    }
+
+    // 检查垂直方向
+    let verticalCount = 1;
+    for (let r = row - 1; r >= 0 && this.grid[r][col]?.type === tile.type; r--) {
+      verticalCount++;
+    }
+    for (let r = row + 1; r < this.size.rows && this.grid[r][col]?.type === tile.type; r++) {
+      verticalCount++;
+    }
+
+    // 检查2x2区域（LT匹配检测）
+    const has2x2 = this.wouldForm2x2(row, col, tile.type);
+
+    const hasMatch = horizontalCount >= 3 || verticalCount >= 3 || has2x2;
+    const matchLength = Math.max(horizontalCount, verticalCount);
+
+    return { hasMatch, matchLength };
+  }
+
+  /**
+   * 检查放置棋子是否会形成2x2同色区域
+   */
+  private wouldForm2x2(row: number, col: number, type: string): boolean {
+    // 检查以当前位置为左上角的2x2
+    if (row < this.size.rows - 1 && col < this.size.cols - 1) {
+      const right = this.grid[row][col + 1];
+      const down = this.grid[row + 1][col];
+      const diag = this.grid[row + 1][col + 1];
+      if (right?.type === type && down?.type === type && diag?.type === type) {
+        return true;
+      }
+    }
+
+    // 检查以当前位置为右上角的2x2
+    if (row < this.size.rows - 1 && col >= 1) {
+      const left = this.grid[row][col - 1];
+      const down = this.grid[row + 1][col];
+      const diag = this.grid[row + 1][col - 1];
+      if (left?.type === type && down?.type === type && diag?.type === type) {
+        return true;
+      }
+    }
+
+    // 检查以当前位置为左下角的2x2
+    if (row >= 1 && col < this.size.cols - 1) {
+      const right = this.grid[row][col + 1];
+      const up = this.grid[row - 1][col];
+      const diag = this.grid[row - 1][col + 1];
+      if (right?.type === type && up?.type === type && diag?.type === type) {
+        return true;
+      }
+    }
+
+    // 检查以当前位置为右下角的2x2
+    if (row >= 1 && col >= 1) {
+      const left = this.grid[row][col - 1];
+      const up = this.grid[row - 1][col];
+      const diag = this.grid[row - 1][col - 1];
+      if (left?.type === type && up?.type === type && diag?.type === type) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * 应用重力 - 标准"收集-重放"算法
+   *
+   * 算法步骤（每列独立处理）：
+   * 1. 从下往上扫描，收集所有非空、非障碍物棋子
+   * 2. 清空该列所有非障碍物位置
+   * 3. 从底部开始重新放置收集的棋子
+   *
+   * 障碍物处理：障碍物视为"墙"，棋子下落到障碍物上方停止
+   *
    * @returns 发生下落的棋子列表（用于动画）
    */
   public applyGravity(): Array<{ tile: Tile; fromRow: number; toRow: number }> {
     const fallingTiles: Array<{ tile: Tile; fromRow: number; toRow: number }> = [];
 
     for (let col = 0; col < this.size.cols; col++) {
-      // 找到该列所有障碍物的位置，将列分成多个段
+      // 步骤1：收集该列所有非空、非障碍物棋子
+      const tiles: Array<{ tile: Tile; originalRow: number }> = [];
       const obstacleRows: number[] = [];
+
+      for (let row = this.size.rows - 1; row >= 0; row--) {
+        const tile = this.grid[row][col];
+        if (tile) {
+          if (tile.isObstacle) {
+            obstacleRows.push(row);
+          } else {
+            tiles.push({ tile, originalRow: row });
+          }
+        }
+      }
+
+      // 步骤2：清空该列（保留障碍物）
       for (let row = 0; row < this.size.rows; row++) {
         const tile = this.grid[row][col];
-        if (tile?.isObstacle) {
-          obstacleRows.push(row);
+        if (tile && !tile.isObstacle) {
+          this.grid[row][col] = null;
         }
       }
 
-      // 定义每个段的范围 [startRow, endRow]（包含）
-      const segments: Array<{ start: number; end: number }> = [];
-      let currentStart = 0;
-      
-      for (const obstacleRow of obstacleRows) {
-        // 障碍物上方的区域是一个段
-        if (currentStart <= obstacleRow - 1) {
-          segments.push({ start: currentStart, end: obstacleRow - 1 });
-        }
-        currentStart = obstacleRow + 1;
-      }
-      
-      // 最后一个障碍物下方的区域
-      if (currentStart <= this.size.rows - 1) {
-        segments.push({ start: currentStart, end: this.size.rows - 1 });
-      }
+      // 步骤3：从底部开始重新放置棋子
+      // 考虑障碍物：棋子不能穿过障碍物
+      let writeRow = this.size.rows - 1;
+      let obstacleIndex = 0;
 
-      // 对每个段应用重力
-      for (const segment of segments) {
-        // 收集该段内所有非空棋子
-        const tilesInSegment: Array<{ tile: Tile; originalRow: number }> = [];
-        for (let row = segment.end; row >= segment.start; row--) {
-          const tile = this.grid[row][col];
-          if (tile && !tile.isObstacle) {
-            tilesInSegment.push({ tile, originalRow: row });
-          }
+      for (const { tile, originalRow } of tiles) {
+        // 检查是否会穿过障碍物
+        while (obstacleIndex < obstacleRows.length && writeRow >= obstacleRows[obstacleIndex]) {
+          // 跳过障碍物位置
+          writeRow = obstacleRows[obstacleIndex] - 1;
+          obstacleIndex++;
         }
 
-        // 清空该段
-        for (let row = segment.start; row <= segment.end; row++) {
-          const tile = this.grid[row][col];
-          if (tile && !tile.isObstacle) {
-            this.grid[row][col] = null;
-          }
+        if (writeRow < 0) break; // 没有更多空间
+
+        if (originalRow !== writeRow) {
+          fallingTiles.push({ tile, fromRow: originalRow, toRow: writeRow });
+          tile.markForFall?.();
         }
 
-        // 从段底部开始重新放置棋子
-        let currentRow = segment.end;
-        for (const { tile, originalRow } of tilesInSegment) {
-          if (originalRow !== currentRow) {
-            fallingTiles.push({
-              tile,
-              fromRow: originalRow,
-              toRow: currentRow
-            });
-            tile.markForFall();
-          }
-          this.grid[currentRow][col] = tile;
-          tile.setPosition(currentRow, col);
-          currentRow--;
-        }
+        this.grid[writeRow][col] = tile;
+        tile.setPosition(writeRow, col);
+        writeRow--;
       }
     }
 
@@ -248,6 +474,54 @@ export class Board {
   }
 
   /**
+   * 填充顶部空位（用于游戏过程中的重力填充）
+   * 填充段内的所有空位（不只是顶部连续的）
+   * 注意：在标准消消乐流程中，applyGravity 后空位应该只在段顶部
+   * 但为确保健壮性，此方法会填充段内的所有空位
+   * @returns 新生成的棋子列表
+   */
+  public fillTopEmptySpaces(): Tile[] {
+    const newTiles: Tile[] = [];
+
+    for (let col = 0; col < this.size.cols; col++) {
+      // 使用与 applyGravity 相同的分段逻辑（考虑障碍物）
+      const obstacleRows: number[] = [];
+      for (let row = 0; row < this.size.rows; row++) {
+        const tile = this.grid[row][col];
+        if (tile?.isObstacle) {
+          obstacleRows.push(row);
+        }
+      }
+
+      const segments: Array<{ start: number; end: number }> = [];
+      let currentStart = 0;
+      for (const obstacleRow of obstacleRows) {
+        if (obstacleRow > 0 && currentStart <= obstacleRow - 1) {
+          segments.push({ start: currentStart, end: obstacleRow - 1 });
+        }
+        currentStart = obstacleRow + 1;
+      }
+      if (currentStart <= this.size.rows - 1) {
+        segments.push({ start: currentStart, end: this.size.rows - 1 });
+      }
+
+      // 对每个段，填充段内的所有空位
+      for (const segment of segments) {
+        // 修复：填充段内的所有空位，不只是顶部连续的
+        for (let row = segment.start; row <= segment.end; row++) {
+          if (!this.grid[row][col]) {
+            const tile = this.tileFactory.createRandom(row, col);
+            this.grid[row][col] = tile;
+            newTiles.push(tile);
+          }
+        }
+      }
+    }
+
+    return newTiles;
+  }
+
+  /**
    * 获取所有棋子
    */
   public getAllTiles(): Tile[] {
@@ -267,7 +541,7 @@ export class Board {
    * 获取指定类型的所有棋子
    */
   public getTilesByType(type: TileType): Tile[] {
-    return this.getAllTiles().filter(tile => tile.type === type);
+    return this.getAllTiles().filter((tile) => tile.type === type);
   }
 
   /**
@@ -287,7 +561,7 @@ export class Board {
     if (!this.isValidPosition(0, col)) {
       return [];
     }
-    return this.grid.map(row => row[col]);
+    return this.grid.map((row) => row[col]);
   }
 
   /**
@@ -296,7 +570,10 @@ export class Board {
   public getAdjacentTiles(row: number, col: number): Tile[] {
     const adjacent: Tile[] = [];
     const directions = [
-      [-1, 0], [1, 0], [0, -1], [0, 1] // 上、下、左、右
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1], // 上、下、左、右
     ];
 
     for (const [dRow, dCol] of directions) {
@@ -343,7 +620,7 @@ export class Board {
     console.log('Board State:');
     for (let row = 0; row < this.size.rows; row++) {
       const rowStr = this.grid[row]
-        .map(tile => tile ? tile.type[0].toUpperCase() : '.')
+        .map((tile) => (tile ? tile.type[0].toUpperCase() : '.'))
         .join(' ');
       console.log(`Row ${row}: ${rowStr}`);
     }
@@ -394,7 +671,7 @@ export class Board {
     }
 
     const key = `${row},${col}`;
-    
+
     // 检查该位置是否已有障碍物
     if (this.obstacles.has(key)) {
       throw new Error(`Obstacle already exists at position (${row}, ${col})`);
@@ -407,7 +684,7 @@ export class Board {
       col,
       hp,
       maxHp: hp,
-      isDestroyed: false
+      isDestroyed: false,
     };
 
     this.obstacles.set(key, obstacle);
@@ -461,18 +738,18 @@ export class Board {
    * @returns 伤害后的障碍物状态：{ obstacle, destroyed, remainingHp }
    */
   public damageObstacle(
-    row: number, 
-    col: number, 
+    row: number,
+    col: number,
     damage: number = 1
   ): { obstacle: Obstacle | null; destroyed: boolean; remainingHp: number } {
     const obstacle = this.getObstacle(row, col);
-    
+
     if (!obstacle || obstacle.isDestroyed) {
       return { obstacle: null, destroyed: false, remainingHp: 0 };
     }
 
     obstacle.hp -= damage;
-    
+
     if (obstacle.hp <= 0) {
       obstacle.hp = 0;
       obstacle.isDestroyed = true;
@@ -496,7 +773,7 @@ export class Board {
 
     const key = `${row},${col}`;
     const obstacle = this.obstacles.get(key);
-    
+
     if (obstacle) {
       this.obstacles.delete(key);
       // 同时移除对应的Tile
@@ -528,7 +805,7 @@ export class Board {
    * @returns 障碍物数组
    */
   public getObstaclesByType(type: ObstacleType): Obstacle[] {
-    return this.getAllObstacles().filter(obs => obs.type === type);
+    return this.getAllObstacles().filter((obs) => obs.type === type);
   }
 
   /**
@@ -561,7 +838,7 @@ export class Board {
     configs: Array<{ row: number; col: number; type: ObstacleType; hp: number }>
   ): Obstacle[] {
     const created: Obstacle[] = [];
-    
+
     for (const config of configs) {
       try {
         const obstacle = this.addObstacle(config.row, config.col, config.type, config.hp);
@@ -593,7 +870,7 @@ export class Board {
   public getObstacleDamageProgress(row: number, col: number): number | null {
     const obstacle = this.getObstacle(row, col);
     if (!obstacle) return null;
-    
+
     const damagePercent = ((obstacle.maxHp - obstacle.hp) / obstacle.maxHp) * 100;
     return Math.round(damagePercent);
   }
